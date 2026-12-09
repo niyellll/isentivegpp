@@ -117,6 +117,7 @@ $('mapping').addEventListener('submit', event => {
 function invalidate() {
   report = undefined;
   $('results').hidden = true;
+  $('report-empty').hidden = false;
 }
 
 function renderSources() {
@@ -141,6 +142,9 @@ function renderSources() {
     row.append(caption, remove);
     list.append(row);
   });
+  const counts = { SQL: 0, ATENA: 0, target: 0, rules: 0 };
+  for (const item of imports) counts[item.source ?? item.kind]++;
+  for (const [kind, count] of Object.entries(counts)) $('count-' + kind.toLowerCase()).textContent = format.format(count);
   $('run').disabled = !Object.keys(fields).every(kind => imports.some(item => item.kind === kind));
 }
 
@@ -185,6 +189,7 @@ $('run').addEventListener('click', () => {
   report = calculate(imports, $('period').value);
   const { detail, summary, issues } = report;
   $('results').hidden = false;
+  $('report-empty').hidden = true;
   $('report-status').textContent = issues.length ? 'Hasil parsial. Periksa validasi data sebelum menggunakan laporan.' : 'Periode ' + $('period').value + ' · hasil simulasi';
   const stats = $('stats');
   stats.replaceChildren();
@@ -199,7 +204,9 @@ $('run').addEventListener('click', () => {
   renderTable('summary', summaryHeaders, summary.map(summaryRow));
   renderTable('detail', detailHeaders, detail.map(detailRow), [8, 9, 10]);
   renderTable('issues', issueHeaders, issues.map(issueRow));
-  $('results').scrollIntoView({ block: 'start' });
+  if (location.hash !== '#laporan') history.pushState(null, '', '#laporan');
+  updateNavigation();
+  $('laporan').scrollIntoView({ block: 'start' });
 });
 
 async function download(button, action) {
@@ -240,4 +247,16 @@ $('export').addEventListener('click', () => {
   ]));
 });
 
+function updateNavigation() {
+  const current = location.hash || '#dashboard';
+  for (const link of document.querySelectorAll('.nav-inner a')) {
+    if (link.hash === current) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+  if (current === '#skema') $('skema').open = true;
+}
+
+window.addEventListener('hashchange', updateNavigation);
+document.querySelector('.nav-inner a[href="#skema"]').addEventListener('click', () => { $('skema').open = true; });
+updateNavigation();
 renderSources();

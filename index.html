@@ -7,13 +7,38 @@
 <title>Insentif GPP</title>
 </head>
 <body>
-<header><div class="shell mast"><a href="./" class="brand"><span>G</span> Insentif GPP</a><span class="status">Simulasi</span></div></header>
+<div class="app-header">
+  <header class="shell mast">
+    <a href="#dashboard" class="brand"><span class="brand-mark" aria-hidden="true">G</span><span>Insentif GPP</span></a>
+    <span class="status">Mode simulasi</span>
+  </header>
+  <nav class="navigation" aria-label="Menu utama">
+    <div class="shell nav-inner">
+      <a href="#dashboard" aria-current="location">Dashboard</a>
+      <a href="#impor">Impor Excel</a>
+      <a href="#laporan">Laporan</a>
+      <a href="#skema">Skema</a>
+    </div>
+  </nav>
+</div>
 <main class="shell">
-  <section class="intro">
+  <section class="intro" id="dashboard">
     <div><h1>Perhitungan insentif</h1><p>Gabungkan realisasi SQL dan Atena dengan target supervisor dan skema bobot.</p></div>
-    <label>Periode laporan<input id="period" type="month" value="2026-08" required></label>
+    <label class="period">Periode laporan<input id="period" type="month" value="2026-08" required></label>
   </section>
-  <div class="layout">
+  <aside class="notice"><strong>Mode simulasi.</strong> Perhitungan perlu diverifikasi dengan skema resmi GPP sebelum pembayaran.</aside>
+  <section class="hero" aria-labelledby="workflow-title">
+    <h2 id="workflow-title">Dari workbook ke rekap insentif</h2>
+    <p>Muat realisasi, target SPV, dan bobot untuk periode yang sama, lalu unduh hasilnya dalam Excel.</p>
+    <a class="button" href="#impor">Buka impor Excel</a>
+  </section>
+  <section class="overview" aria-label="Ringkasan data dimuat">
+    <div class="card"><span>Realisasi SQL</span><strong id="count-sql">0</strong><small>Sheet dimuat</small></div>
+    <div class="card"><span>Realisasi Atena</span><strong id="count-atena">0</strong><small>Sheet dimuat</small></div>
+    <div class="card"><span>Target SPV</span><strong id="count-target">0</strong><small>Sheet dimuat</small></div>
+    <div class="card"><span>Bobot &amp; skema</span><strong id="count-rules">0</strong><small>Sheet dimuat</small></div>
+  </section>
+  <div class="layout" id="impor">
     <section class="card">
       <h2>Impor Excel</h2>
       <p>Pilih jenis data, sheet, dan kolom dari setiap workbook. File diproses di browser.</p>
@@ -36,7 +61,12 @@
       <button type="button" class="primary" id="run" disabled>Hitung simulasi</button>
     </section>
   </div>
-  <section class="card results" id="results" hidden>
+  <section id="laporan" aria-label="Laporan">
+    <div class="card results" id="report-empty">
+      <h2>Laporan insentif</h2>
+      <p>Hasil dan unduhan Excel tersedia setelah simulasi dihitung.</p>
+    </div>
+    <div class="card results" id="results" hidden>
     <div class="results-head"><div><h2>Hasil simulasi</h2><p id="report-status" role="status"></p></div><button id="export" type="button">Unduh laporan Excel</button></div>
     <div class="stats" id="stats"></div>
     <h3>Rekap supervisor</h3>
@@ -45,8 +75,9 @@
     <div id="detail"></div>
     <h3>Validasi data</h3>
     <div id="issues"></div>
+    </div>
   </section>
-  <details class="card"><summary>Skema simulasi</summary><p>Pencapaian = (realisasi SQL + Atena) ÷ target SPV. Program memilih ambang tertinggi yang terpenuhi untuk setiap indikator. Insentif simulasi = dasar insentif × bobot × pengali, dibulatkan ke rupiah per indikator. Hasil di bawah ambang terendah bernilai nol.</p><p>Rumus ini masih perlu dicocokkan dengan workbook resmi GPP sebelum digunakan untuk pembayaran. Isi rasio sebagai angka desimal atau persen Excel, misalnya 0,8 atau 80%.</p></details>
+  <details class="card" id="skema"><summary>Skema simulasi</summary><p>Pencapaian = (realisasi SQL + Atena) ÷ target SPV. Program memilih ambang tertinggi yang terpenuhi untuk setiap indikator. Insentif simulasi = dasar insentif × bobot × pengali, dibulatkan ke rupiah per indikator. Hasil di bawah ambang terendah bernilai nol.</p><p>Rumus ini masih perlu dicocokkan dengan workbook resmi GPP sebelum digunakan untuk pembayaran. Isi rasio sebagai angka desimal atau persen Excel, misalnya 0,8 atau 80%.</p></details>
 </main>
 <script type="module" src="/src/app.js"></script>
 </body>
