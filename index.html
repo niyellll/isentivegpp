@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Impor realisasi, target SPV, dan bobot untuk simulasi insentif GPP.">
+<title>Insentif GPP</title>
+</head>
+<body>
+<header><div class="shell mast"><a href="./" class="brand"><span>G</span> Insentif GPP</a><span class="status">Simulasi</span></div></header>
+<main class="shell">
+  <section class="intro">
+    <div><h1>Perhitungan insentif</h1><p>Gabungkan realisasi SQL dan Atena dengan target supervisor dan skema bobot.</p></div>
+    <label>Periode laporan<input id="period" type="month" value="2026-08" required></label>
+  </section>
+  <div class="layout">
+    <section class="card">
+      <h2>Impor Excel</h2>
+      <p>Pilih jenis data, sheet, dan kolom dari setiap workbook. File diproses di browser.</p>
+      <div class="form-grid">
+        <label>Jenis data<select id="kind"><option value="actual:SQL">Realisasi · SQL</option><option value="actual:ATENA">Realisasi · Atena</option><option value="target">Target SPV</option><option value="rules">Bobot & skema</option></select></label>
+        <label>Workbook<input id="file" type="file" accept=".xlsx"></label>
+      </div>
+      <p id="import-error" class="error" role="alert" hidden></p>
+      <form id="mapping" hidden>
+        <div class="form-grid"><label>Sheet<select id="sheet"></select></label><label>Baris judul kolom<input type="number" id="header-row" min="1" value="1" required></label></div>
+        <div class="form-grid" id="columns"></div>
+        <button class="primary" type="submit">Tambahkan data</button>
+      </form>
+      <button type="button" id="template">Unduh template Excel</button>
+    </section>
+    <section class="card">
+      <h2>Data dimuat</h2>
+      <p class="hint">Gunakan kode PT dan ID SPV yang sama pada realisasi dan target. Pastikan transaksi SQL dan Atena tidak tumpang tindih.</p>
+      <ul id="sources" class="sources"></ul>
+      <button type="button" class="primary" id="run" disabled>Hitung simulasi</button>
+    </section>
+  </div>
+  <section class="card results" id="results" hidden>
+    <div class="results-head"><div><h2>Hasil simulasi</h2><p id="report-status" role="status"></p></div><button id="export" type="button">Unduh laporan Excel</button></div>
+    <div class="stats" id="stats"></div>
+    <h3>Rekap supervisor</h3>
+    <div id="summary"></div>
+    <h3>Rincian indikator</h3>
+    <div id="detail"></div>
+    <h3>Validasi data</h3>
+    <div id="issues"></div>
+  </section>
+  <details class="card"><summary>Skema simulasi</summary><p>Pencapaian = (realisasi SQL + Atena) ÷ target SPV. Program memilih ambang tertinggi yang terpenuhi untuk setiap indikator. Insentif simulasi = dasar insentif × bobot × pengali, dibulatkan ke rupiah per indikator. Hasil di bawah ambang terendah bernilai nol.</p><p>Rumus ini masih perlu dicocokkan dengan workbook resmi GPP sebelum digunakan untuk pembayaran. Isi rasio sebagai angka desimal atau persen Excel, misalnya 0,8 atau 80%.</p></details>
+</main>
+<script type="module" src="/src/app.js"></script>
+</body>
+</html>
