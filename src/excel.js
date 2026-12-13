@@ -1,3 +1,4 @@
+import { indicators } from './engine.mjs';
 import { fields } from './engine.mjs';
 
 export function cellValue(cell) {
@@ -43,5 +44,6 @@ export function downloadTemplate() {
     { name: 'Realisasi ATENA', headers: fields.actual, rows: [] },
     { name: 'Target SPV', headers: fields.target, rows: [] },
     { name: 'Bobot', headers: fields.rules, rows: [] },
+    { name: 'Panduan KPI', headers: ['Indikator', 'Petunjuk'], rows: indicators.map(metric => [metric, 'Isi satu baris per indikator. Samakan satuan target dan realisasi.']) },
   ]);
 }

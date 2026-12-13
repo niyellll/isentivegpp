@@ -38,7 +38,7 @@ function showColumns() {
     label.textContent = labels[field];
     const select = document.createElement('select');
     select.name = field;
-    select.required = true;
+    select.required = !['sales', 'channel'].includes(field);
     select.add(new Option('Pilih kolom', ''));
     const known = [field, labels[field], ...(aliases[field] ?? [])].map(normalized);
     for (const { index, value, address } of columns) select.add(new Option(address + ' · ' + value, index));
@@ -83,7 +83,7 @@ $('mapping').addEventListener('submit', event => {
     return;
   }
   const form = new FormData(event.target);
-  const mapping = fields[kind].map(field => [field, Number(form.get(field))]);
+  const mapping = fields[kind].map(field => [field, Number(form.get(field))]).filter(([, index]) => index);
   const indices = mapping.map(([, index]) => index);
   if (indices.includes(0) || new Set(indices).size !== indices.length) {
     notify('Pilih satu kolom berbeda untuk setiap kolom wajib.');
@@ -99,7 +99,7 @@ $('mapping').addEventListener('submit', event => {
     const values = Object.fromEntries(mapping.map(([field, index]) => {
       const cell = row.getCell(index);
       const value = cellValue(cell);
-      const isCode = ['branch', 'company', 'supervisor'].includes(field);
+      const isCode = ['branch', 'company', 'supervisor', 'sales'].includes(field);
       const text = isCode && typeof value === 'number' && /^0+$/.test(cell.numFmt) ? String(value).padStart(cell.numFmt.length, '0') : value;
       return [field, text];
     }));
@@ -145,14 +145,16 @@ function renderSources() {
   const counts = { SQL: 0, ATENA: 0, target: 0, rules: 0 };
   for (const item of imports) counts[item.source ?? item.kind]++;
   for (const [kind, count] of Object.entries(counts)) $('count-' + kind.toLowerCase()).textContent = format.format(count);
-  $('run').disabled = !Object.keys(fields).every(kind => imports.some(item => item.kind === kind));
+  $('run').disabled = !['actual', 'target'].every(kind => imports.some(item => item.kind === kind));
 }
 
-const summaryHeaders = ['Cabang', 'PT', 'ID SPV', 'Indikator', 'Insentif simulasi (Rp)'];
-const detailHeaders = ['Cabang', 'PT', 'ID SPV', 'Indikator', 'SQL', 'Atena', 'Realisasi', 'Target SPV', 'Pencapaian', 'Ambang', 'Bobot', 'Dasar (Rp)', 'Pengali', 'Insentif simulasi (Rp)'];
+const kpiHeaders = ['Cabang', 'PT', 'ID SPV', 'ID Sales', 'Kanal', 'Indikator', 'Target', 'Realisasi', 'Pencapaian (%)'];
+const kpiRow = r => [r.branch, r.company, r.supervisor, r.sales || 'Tim SPV', r.channel || '—', r.metric, r.target, r.actual, r.achievement];
+const summaryHeaders = ['Cabang', 'PT', 'ID SPV', 'Jumlah baris KPI', 'Insentif simulasi (Rp)'];
+const detailHeaders = ['Cabang', 'PT', 'ID SPV', 'Indikator', 'SQL', 'Atena', 'Realisasi', 'Target SPV', 'Pencapaian', 'Ambang', 'Bobot', 'Dasar (Rp)', 'Pengali', 'Insentif simulasi (Rp)', 'ID Sales', 'Kanal'];
 const issueHeaders = ['Lokasi', 'Validasi'];
 const summaryRow = row => [row.branch, row.company, row.supervisor, row.metrics, row.payout];
-const detailRow = row => [row.branch, row.company, row.supervisor, row.metric, row.sql, row.atena, row.actual, row.target, row.achievement, row.threshold, row.weight, row.base, row.multiplier, row.payout];
+const detailRow = row => [row.branch, row.company, row.supervisor, row.metric, row.sql, row.atena, row.actual, row.target, row.achievement, row.threshold, row.weight, row.base, row.multiplier, row.payout, row.sales, row.channel];
 const issueRow = row => [row.location, row.message];
 
 function renderTable(id, headers, rows, percentColumns = []) {
@@ -165,7 +167,7 @@ function renderTable(id, headers, rows, percentColumns = []) {
   const scroll = document.createElement('div');
   scroll.className = 'table-scroll';
   scroll.tabIndex = 0;
-  scroll.setAttribute('aria-label', id === 'detail' ? 'Rincian indikator' : id === 'summary' ? 'Rekap supervisor' : 'Validasi data');
+  scroll.setAttribute('aria-label', id === 'performance' ? 'Pencapaian KPI' : id === 'detail' ? 'Rincian indikator' : id === 'summary' ? 'Rekap supervisor' : 'Validasi data');
   const table = document.createElement('table');
   const heading = table.createTHead().insertRow();
   for (const text of headers) heading.append(Object.assign(document.createElement('th'), { textContent: text, scope: 'col' }));
@@ -194,13 +196,14 @@ $('run').addEventListener('click', () => {
   const stats = $('stats');
   stats.replaceChildren();
   for (const [title, value] of [
-    ['Total insentif simulasi', rupiah(summary.reduce((sum, row) => sum + row.payout, 0))],
-    ['Grup SPV', format.format(summary.length)], ['Validasi', format.format(issues.length)],
+    ['Total insentif simulasi', summary.length ? rupiah(summary.reduce((sum, row) => sum + row.payout, 0)) : '—'],
+    ['Grup SPV', format.format(new Set(report.performance.map(r => JSON.stringify([r.branch, r.company, r.supervisor]))).size)], ['Validasi', format.format(issues.length)],
   ]) {
     const item = document.createElement('div');
     item.append(Object.assign(document.createElement('small'), { textContent: title }), Object.assign(document.createElement('strong'), { textContent: value }));
     stats.append(item);
   }
+  renderTable('performance', kpiHeaders, report.performance.map(kpiRow), [8]);
   renderTable('summary', summaryHeaders, summary.map(summaryRow));
   renderTable('detail', detailHeaders, detail.map(detailRow), [8, 9, 10]);
   renderTable('issues', issueHeaders, issues.map(issueRow));
@@ -233,12 +236,14 @@ $('export').addEventListener('click', () => {
       ['Rumus', 'Dasar × bobot × pengali pada ambang tertinggi yang terpenuhi'],
       ['Validasi', issues.length], ['Penggunaan', 'Perlu verifikasi terhadap skema resmi GPP sebelum pembayaran'],
     ] },
+    { name: 'Pencapaian KPI', headers: kpiHeaders, rows: report.performance.map(kpiRow),
+      formats: { 7: '#,##0.00', 8: '#,##0.00', 9: '0.00%' } },
     { name: 'Rekap SPV', headers: summaryHeaders, rows: summary.map(summaryRow), formats: { 5: '#,##0' } },
     { name: 'Rincian KPI', headers: detailHeaders, rows: detail.map(detailRow), formats: { 9: '0.00%', 10: '0.00%', 11: '0.00%', 14: '#,##0' } },
     { name: 'Validasi', headers: issueHeaders, rows: issues.map(issueRow) },
-    { name: 'Jejak Sumber', headers: ['Cabang', 'PT', 'ID SPV', 'Indikator', 'Jenis', 'File / sheet / baris'],
+    { name: 'Jejak Sumber', headers: ['Cabang', 'PT', 'ID SPV', 'Indikator', 'ID Sales', 'Kanal', 'Jenis', 'File / sheet / baris'],
       rows: detail.flatMap(row => {
-        const key = [row.branch, row.company, row.supervisor, row.metric];
+        const key = [row.branch, row.company, row.supervisor, row.metric, row.sales, row.channel];
         const refs = row.references.map(reference => [...key, 'Realisasi', reference]);
         refs.push([...key, 'Target', row.targetReference]);
         if (row.ruleReference) refs.push([...key, 'Bobot', row.ruleReference]);

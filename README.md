@@ -23,3 +23,9 @@ Build produksi memakai `npm run build` dengan keluaran `dist`. Aplikasi tidak me
 Simulasi menjumlahkan realisasi SQL dan Atena, membaginya dengan target, lalu memilih ambang tertinggi yang tercapai. Pembayaran simulasi per indikator adalah dasar × bobot × pengali, dibulatkan ke rupiah. Hasil di bawah ambang terendah bernilai nol. Gunakan angka Excel untuk nominal dan rasio. Sel dengan formula menggunakan nilai terakhir yang tersimpan ketika file disimpan.
 
 Rumus, struktur file, dan hasil Agustus 2026 masih perlu dicocokkan dengan workbook sumber GPP sebelum dipakai untuk pembayaran. Jumlah PT per cabang dan pembagian sumber ditentukan oleh data yang dimuat. Penyimpanan historis dan koneksi Supabase belum dikonfigurasi.
+
+### Pencapaian KPI
+
+Gunakan satu baris per indikator (Omzet atau Omset, AO, Visit, FP, SL, SCO). Target dan realisasi harus memiliki satuan yang sama. Masukkan nilai yang bisa dijumlahkan, hindari menjumlahkan persentase atau menghitung outlet yang sama dua kali. Rekap tetap tersedia tanpa bobot. Kolom kosong pada laporan Excel menandakan nilai belum tersedia.
+
+Kolom sales dan channel bersifat opsional. Tanpa ID sales pada target, realisasi dijumlahkan untuk tim SPV. Untuk target per sales, isi ID sales pada kedua sheet dan jangan campur target tim dengan target individu untuk KPI dan kanal yang sama. Samakan kanal pada target dan realisasi. Bobot khusus kanal (GT, MT, Kosmetik) didahulukan, lalu bobot umum dengan kanal kosong jika aturan kanal tidak tersedia.

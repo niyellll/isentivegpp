@@ -37,3 +37,29 @@ test('returns zero payout when achievement falls below every tier', () => {
   assert.equal(report.detail[0].payout, 0);
   assert.equal(report.detail[0].threshold, undefined);
 });
+
+test('six KPIs remain visible without payout rules and team totals use one target', () => {
+  const rows = ['Omset','AO','Visit','FP','SL','SCO'].map(metric => ({ ...row, metric }));
+  const result = calculate([
+    { ...data[0], rows: rows.flatMap(r => ['A','B'].map(sales => ({ ...r, sales, actual: 60 }))) },
+    { ...data[2], rows: rows.map(r => ({ ...r, metric: r.metric === 'Omset' ? 'Omzet' : r.metric, target: 100 })) }
+  ], row.period);
+  assert.equal(result.performance.length, 6);
+  assert.ok(result.performance.every(r => r.actual === 120 && r.achievement === 1.2));
+  assert.equal(result.detail.length, 0);
+});
+
+test('sales targets and channel tiers stay separate', () => {
+  const rows = ['GT','MT','Kosmetik'].map((channel,i) => ({...row, channel, sales: 'S'+i, target:100, actual:100}));
+  const result = calculate([{...data[0],rows},{...data[2],rows},
+    {...data[3],rows:rows.map((r,i)=>({...rule,channel:r.channel,min_achievement:1,multiplier:i+1}))}], row.period);
+  assert.deepEqual(result.issues, []);
+  assert.deepEqual(result.detail.map(r => r.payout), [400,800,1200]);
+  assert.equal(result.summary[0].payout,2400);
+});
+
+test('missing actual is distinct from zero', () => {
+  const target = data[2];
+  assert.equal(calculate([target],row.period).performance[0].achievement,undefined);
+  assert.equal(calculate([target,{...data[0], rows:[{...row, actual:0}]}],row.period).performance[0].achievement,0);
+});
