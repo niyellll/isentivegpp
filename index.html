@@ -32,9 +32,9 @@
     <div class="layout">
       <section class="card">
         <h2>1. Pilih target dan data mentah</h2>
-        <p>Pilih beberapa file SQL atau Atena sekaligus untuk bulan yang sama.</p>
+        <p>Pilih file asli SQL dan Atena untuk bulan yang sama. Jika target belum tersedia, buat draf dari data yang masuk.</p>
         <label class="picker"><input id="rawFiles" type="file" multiple accept=".xls,.xlsx" aria-label="Unggah data mentah"><span>Pilih file Excel</span><strong id="loadText">.xls atau .xlsx</strong></label>
-        <div class="downloads">Template 2027 <button id="rawDemo">Dengan contoh</button><button id="rawBlank">Target kosong</button></div>
+        <div class="downloads">Template 2027 <button id="rawDemo">Contoh SQL + Atena</button><button id="native">Format mentah</button><button id="rawBlank">Target kosong</button></div>
         <p id="rawError" role="alert" class="error"></p>
         <details><summary>File apa saja yang diperlukan?</summary><p>Mulai dengan template target dan ekspor invoice, retur, AO, FP, SL serta visit. Gunakan kode cabang pada nama ekspor, misalnya 040. Pilih versi gabungan atau file terpisah untuk setiap sumber. Ekstrak arsip terlebih dahulu.</p><p>Untuk memindahkan target lama, pilih TARGET LENGKAP, unduh hasil konversi, lalu lengkapi dan unggah sebagai pengganti file lama.</p></details>
       </section>
@@ -42,6 +42,7 @@
         <h2>2. Periksa data</h2>
         <p id="rawStatus" role="status"></p>
         <ul class="sources" id="rawList"></ul>
+        <button id="draft" hidden>Buat target dari data mentah</button>
         <button id="convert" hidden>Unduh konversi target lama</button>
         <button id="calc" class="primary" disabled>Hitung simulasi</button>
       </section>

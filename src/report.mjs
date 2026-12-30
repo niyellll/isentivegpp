@@ -1,7 +1,7 @@
 import {weights} from './memo.mjs';
 
 const navy='102D49',blue='205886',teal='007B76',ink='183750',white='FFFFFF',pale='EDF5FA',mint='DBF3EC',amber='FFF0CE';
-const money='#,##0;[Red](#,##0);"-"', pct='0.00%', points='0.00';
+const money='#,##0;[Red](#,##0);0', pct='0.00%', points='0.00';
 const branches={'010':['Kenjeran','SBY-BUN'],'070':['Buntaran','SBY-BUN'],'020':['Gresik','GRS'],'030':['Gedangan','GED'],'040':['Lamongan','LMG'],'050':['Jombang','JBG'],'060':['Malang','MLG']};
 const sum=(rows,i)=>rows.reduce((a,r)=>a+(r[i]??0),0);
 const fx=(formula,result)=>({formula,result});
@@ -41,43 +41,54 @@ function filter(s,n){if(s.rowCount>n)s.autoFilter={from:{row:n,column:1},to:{row
 function matrix(s){
  head(s,['Peran','Kanal','Omzet','AO','FP','SL','Total','Syarat omzet','Syarat AO','Syarat visit']);
  for(const role of ['Sales','SPV'])for(const ch of ['GT','KOSMETIK','MT']){
-  const r=line(s,[role,ch,...weights(ch,role.toUpperCase()),100,'100%',ch==='GT'?'80%':ch==='MT'?'95%':'Sesuai input','80% jika wajib']);
+  const r=line(s,[role,ch,...weights(ch,role.toUpperCase()),100,1,ch==='GT'?0.8:ch==='MT'?0.95:'Sesuai input','80% jika wajib']);
+  fmt(r,[8,9],'0%');
   r.getCell(7).value=fx('SUM(C'+r.number+':F'+r.number+')',100);
  }
 }
-function person(s,rows,people,skus){
- const r=rows[0].r;
- band(s,[r[0],r[2],r[14],r[13]&&'SPV '+r[13]].filter(Boolean).join('    /    '),navy);
- head(s,['Principal','Kanal','Indikator','Target','Aktual','Capaian','Bobot','Poin','SKU / satuan','Keterangan']);
- for(const {r,d,division} of rows){
-  const [o,a,f,l]=['GT','MT','KOSMETIK'].includes(r[4])?weights(r[4],r[0].toUpperCase()):[];
-  const kpi=(title,t,v,ratio,w,pt,sku,note,format=money)=>{
-   const row=line(s,[r[3],r[4],title,t,v,ratio,w,pt,sku,note],title==='Omzet'?pale:white,ink,title==='Omzet',29);
-   if(t>0&&v!=null&&ratio!=null)row.getCell(6).value=fx('E'+row.number+'/D'+row.number,ratio);
-   fmt(row,[4,5],format);fmt(row,[6],pct);fmt(row,[8],points);
-  };
-  kpi('Omzet',d[8],d[7],d[9],o,d[22],null,division);
-  kpi('AO',d[11],d[10],d[12],a,d[23]);
-  kpi('Fokus produk',d[14],d[13],d[15],f,d[24]);
-  if(r[0]==='Sales')for(const x of skus.get(JSON.stringify([r[1],r[2],r[3]]))||[])
-   kpi('   ↳ SKU',x[5],x[6],x[7],null,null,x[3],x[4]);
-  if(l)kpi('SL',d[17],d[16],d[18],l,d[25],null,'Minimal 90%');
-  if(d[20]||d[19])kpi('Visit',d[20],d[19],d[21]);
-  if(r[0]==='SPV')kpi('SCD',d[26],d[27],null,null,null,null,'Aktual ≤ target',points);
+function branchReport(s,local,pp,sub,vals){
+ const moneyFmt='"Rp" #,##0;[Red]("Rp" #,##0);"Rp 0"';
+ const brief=(row,start,end,text,bg,fg,size,bold=true)=>{
+  s.mergeCells(row,start,row,end);
+  const c=s.getCell(row,start);c.value=text;paint(c,bg,fg,bold,size);
+  c.alignment={horizontal:'left',vertical:'middle',indent:1};
+  return c;
+ };
+ const panels=[[1,3,'OMZET SALES',vals[2],pale,navy],[4,5,'INSENTIF SALES',vals[3],mint,'006457'],[6,7,'INSENTIF SPV',vals[4],'E9E5FA','483989'],[8,9,'SCD TERPISAH',vals[5],'FFF2D9','885513']];
+ s.getRow(3).height=8;s.getRow(4).height=23;s.getRow(5).height=32;
+ for(const [a,b,label,total,bg,fg] of panels){
+  brief(4,a,b,label,bg,fg,10);
+  brief(5,a,b,total,bg,fg,15).numFmt=moneyFmt;
  }
- band(s,'Hasil akhir   /   '+r[2],teal);
- head(s,['Principal','Kanal','Omzet neto','Dasar (Rp)','Skor','Tarif skor','Syarat','Simulasi (Rp)','SCD terpisah','Skema']);
- const start=s.rowCount+1;
- for(const {r} of rows){
-  const x=line(s,[r[3],r[4],r[5],r[9],r[7],r[8],r[6],r[10],r[11],r[12]],null,ink,false,30);
-  const n=x.number;
-  if(r[10]!=null)x.getCell(8).value=fx('IF(G'+n+'="Lolos",ROUND(D'+n+'*F'+n+',0),0)',r[10]);
-  fmt(x,[3,4,8,9],money);fmt(x,[6],pct);status(x.getCell(7));
+ s.getRow(6).height=8;
+ band(s,link('Buka rincian KPI    →    '+sub+'       •       '+vals[0]+' sales     /     '+vals[1]+' SPV     /     '+vals[6]+' hasil tertahan',sub),pale,blue,11,26);
+ for(const role of ['Sales','SPV']){
+  const people=pp.filter(p=>p[0]===role);
+  if(!people.length)continue;
+  s.addRow([]).height=9;
+  band(s,role==='Sales'?'01     Hasil sales':'02     Hasil supervisor',role==='Sales'?teal:'534592',white,12,27);
+  head(s,['ID',role==='Sales'?'Nama sales':'Skema SPV','Kanal','Principal','Omzet neto','Skor','Status',role==='Sales'?'Tarif skor':'SCD (Rp)','Insentif (Rp)']).height=25;
+  for(const p of people){
+   const subset=local.filter(({r})=>r[0]===role&&r[2]===p[2]);
+   const held=p[6]==null;
+   for(const {r} of subset){
+    const x=line(s,[r[2],role==='Sales'?(r[14]||r[2]):r[12],r[4],r[3],r[5],r[7],r[6],role==='Sales'?r[8]:r[11],r[10]],null,ink,false,32);
+    const n=x.number;
+    if(r[10]!=null&&role==='Sales')x.getCell(9).value=fx('IF(G'+n+'="Lolos",ROUND('+r[9]+'*H'+n+',0),0)',r[10]);
+    status(x.getCell(7));paint(x.getCell(9),r[10]==null?amber:mint,ink,true,11);
+    fmt(x,[5,9],money);fmt(x,[8],role==='Sales'?pct:money);
+    for(const i of [3,6,7])x.getCell(i).alignment={horizontal:'center',vertical:'middle',wrapText:true};
+   }
+   if(subset.length>1){
+    const first=s.rowCount-subset.length+1,last=s.rowCount;
+    const x=line(s,[p[2],'Total per orang',null,null,fx('SUM(E'+first+':E'+last+')',p[5]),null,held?'Periksa data':null,
+      role==='SPV'&&!held?p[7]:null,held?null:fx('SUM(I'+first+':I'+last+')',p[6])],held?amber:pale,navy,true,26);
+    fmt(x,[5,8,9],money);
+   }
+  }
  }
- const end=s.rowCount,hold=people[6]==null;
- const total=line(s,[hold?'Perlu ditinjau':'Total',r[2],fx('SUM(C'+start+':C'+end+')',people[5]),null,null,null,null,
- hold?null:fx('SUM(H'+start+':H'+end+')',people[6]),people[7]==null?null:fx('SUM(I'+start+':I'+end+')',people[7]),null],hold?amber:mint,ink,true,29);
- fmt(total,[3,8,9],money);s.addRow([]);
+ s.addRow([]).height=9;
+ band(s,'Hanya hasil lengkap masuk ke total insentif. SCD dihitung terpisah. Lihat Selisih untuk memeriksa target yang belum tercapai.',pale,ink,10,32);
 }
 function details(s,list){
  band(s,'Urutan kolom    /    Penjualan dan retur     •     Omzet     •     AO     •     SL     •     Fokus produk     •     Hasil',pale,ink);
@@ -93,16 +104,15 @@ function details(s,list){
  filter(s,4);
 }
 export function buildReport(w,report,period){
- const [summary,detail,sku,issues,source,people,notes]=report;
+ const [summary,detail,sku,issues,source,people,gaps,notes]=report;
  const [year,m]=period.split('-'),mon='JAN FEB MAR APR MEI JUN JUL AGU SEP OKT NOV DES'.split(' ')[+m-1];
  const label=mon+' '+year+'     /     GPP     •     SIMULASI 2027';
  const rows=summary.rows.map((r,i)=>({r,d:detail.rows[i],division:r[15]||r[3]}));
  const codes=[...new Set(rows.map(x=>x.r[1]))].sort((a,b)=>['010','070','020','030','040','050','060'].indexOf(a)-['010','070','020','030','040','050','060'].indexOf(b));
- const index=sheet(w,'Ringkasan','Insentif sales dan supervisor    /    '+mon+' '+year,[23,12,13,19,20,20,19,15,26],label,4);
+ const index=sheet(w,'Ringkasan','Insentif sales dan supervisor    /    '+mon+' '+year,[23,12,13,19,20,20,19,15,26],label,4,0);
  band(index,issues.rows.length+' catatan validasi    •    Total hanya mencakup orang dengan hasil lengkap. SCD disajikan terpisah. Klik nama cabang untuk melihat hasil.',amber,ink,10,28);
  head(index,['Cabang','Sales','SPV','Omzet sales','Insentif sales','Insentif SPV','SCD SPV','Tertahan','Rincian KPI']);
- const skus=new Map(),groups=new Map(),totals=[];
- for(const row of sku.rows){const k=JSON.stringify(row.slice(0,3));if(!skus.has(k))skus.set(k,[]);skus.get(k).push(row)}
+ const groups=new Map(),totals=[];
  for(const c of codes){
   const [name,abbr]=branches[c]||['Cabang '+c,c];
   const tab=name.toUpperCase()+' '+mon,sub='RINCIAN '+abbr+' '+mon;
@@ -113,10 +123,8 @@ export function buildReport(w,report,period){
   fmt(row,[4,5,6,7],money);for(const n of [1,9])paint(row.getCell(n),mint,teal,true);
   const local=rows.filter(x=>x.r[1]===c);
   groups.set(sub,[...(groups.get(sub)||[]),...local]);
-  const s=sheet(w,tab,name+'   /   '+c+'     •     Hasil per orang',[24,17,20,19,18,15,19,19,22,23],label,2,2);
-  matrix(s);
-  band(s,link('Buka rincian transaksi dan KPI    →    '+sub,sub),pale,blue);
-  for(const p of pp)person(s,local.filter(({r})=>r[0]===p[0]&&r[2]===p[2]),p,skus);
+  const s=sheet(w,tab,name+'     /     '+mon+' '+year+'      •      '+c,[14,24,14,22,21,10,19,17,20],label,2,0);
+  branchReport(s,local,pp,sub,vals);
  }
  if(totals.length){
   const total=line(index,['Total',...'BCDEFGH'.split('').map((col,i)=>fx('SUM('+col+'5:'+col+(4+codes.length)+')',sum(totals,i))),null],navy,white,true,30);
@@ -126,7 +134,7 @@ export function buildReport(w,report,period){
  index.addRow([]);band(index,'Panduan dan pemeriksaan',teal);
  function addTable(data,title=data.name){
   const {name,headers,rows,formats={},widths=[]}=data;
-  const s=sheet(w,name,title,headers.map((h,i)=>widths[i]||Math.max(15,h.length+6,...rows.slice(0,300).map(r=>Math.min(42,String(r[i]??'').length+4)))),label,3,1,name==='Validasi'?'99571E':blue);
+  const s=sheet(w,name,title,headers.map((h,i)=>widths[i]||Math.max(15,h.length+6,...rows.slice(0,300).map(r=>Math.min(42,String(r[i]??'').length+4)))),label,3,0,name==='Validasi'?'99571E':blue);
   head(s,headers);
   for(const values of rows){
    const r=line(s,values,null,ink,false,Math.max(25,17*Math.max(...values.map((v,i)=>Math.ceil(String(v??'').length/(s.getColumn(i+1).width*.79))))));
@@ -137,6 +145,7 @@ export function buildReport(w,report,period){
   band(index,link(title+'    →    '+rows.length+' baris',name),pale,blue,10);
  }
  addTable(people,'Rekap per orang');
+ addTable(gaps,'Selisih');
  addTable(issues,'Validasi');
  addTable(sku,'Rincian SKU fokus');
  const principals=new Map();
@@ -149,7 +158,7 @@ export function buildReport(w,report,period){
  const special=rows.filter(x=>/SOFTHEAVEN|SOPHAVEN|SOPHEAVEN/.test((x.r[3]+x.division).replace(/\s/g,'')));
  if(special.length)addTable({name:'SOFT HEAVEN '+mon,headers:['Peran','Cabang','ID','Nama','Principal','Omzet','Keterangan'],rows:special.map(({r})=>[r[0],r[1],r[2],r[14],r[3],r[5],'Periksa skema khusus. Nominal khusus belum dihitung.']),formats:{6:money}},'Soft Heaven • tinjau terpisah');
  addTable(summary,'Simulasi per principal');addTable(detail,'Data perhitungan');addTable(source,'Jejak sumber');
- addTable({...notes,name:'NOTE',rows:[...notes.rows,['Hasil akhir','Tarif mengikuti skor. Jika syarat gagal, nominal nol. Nilai kosong berarti data belum cukup atau tidak berlaku.'],['Rincian','Baris SPV merangkum tim. Jangan menjumlahkan omzet SPV dan sales. Kolom % SL membandingkan aktual dengan ambang 90%.'],['Pembaruan','Ubah data sumber dan ekspor ulang dari aplikasi untuk menghitung ulang semua indikator.']]},'Catatan dan asumsi');
+ addTable({...notes,name:'NOTE',rows:[...notes.rows,['Hasil akhir','Tarif mengikuti skor. Jika syarat gagal, nominal nol. Nilai kosong berarti data belum cukup atau tidak berlaku.'],['Rincian','Baris SPV merangkum tim. Jangan menjumlahkan omzet SPV dan sales. Kolom % SL membandingkan aktual dengan ambang 90%.'],['Selisih','Kekurangan dihitung pada target dan penyebut saat ini. Kosong berarti data kurang atau indikator tidak berlaku.'],['Pembaruan','Ubah data sumber dan ekspor ulang dari aplikasi untuk menghitung ulang semua indikator.']]},'Catatan dan asumsi');
  const rules=sheet(w,'SIMUL','Skema perhitungan 2027',[20,18,14,12,12,12,12,18,19,19],label,3);
  matrix(rules);
  band(rules,'Pencairan setelah syarat terpenuhi',teal);

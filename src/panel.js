@@ -1,3 +1,4 @@
+import {nativeWorkbook,prefill} from './native.mjs';
 import {saveWorkbook,sendWorkbook} from './excel.js';
 import {simulate,template,migrate} from './raw.mjs';
 export function setupRaw(renderTable,download){
@@ -19,8 +20,10 @@ export function setupRaw(renderTable,download){
  mode(true);
  function refresh(){
   report=null;$('rawReport').hidden=true;
-  const has=k=>books.some(b=>b.seen.includes(k));
+  const has=k=>books.some(b=>b.out.some(x=>x.type===k));
   const target=has('Target Sales')||has('Lama');
+  $('draft').hidden=target||!books.some(b=>b.out.some(x=>x.c&&['INVOICE','RETUR','AO'].includes(x.type)));
+  $('draft').disabled=busy;
   $('convert').hidden=!has('Lama');
   $('rawList').replaceChildren();
   for(const [index,b] of books.entries()){
@@ -47,8 +50,8 @@ export function setupRaw(renderTable,download){
     try{
      if(books.some(b=>b.name.toLowerCase()===file.name.toLowerCase()))throw Error('File sudah dimuat.');
      const book=decode(file.name,await file.arrayBuffer());
-     if(books.some(b=>b.demo)||books.length&&book.seen.includes('Target Sales')&&book.seen.includes('INVOICE'))throw Error('Pisahkan file latihan dari data lain.');
-     book.demo=book.seen.includes('Target Sales')&&book.seen.includes('INVOICE');
+     if(books.some(b=>b.demo)||books.length&&book.out.some(x=>x.type==='Target Sales')&&book.out.some(x=>x.type==='INVOICE'))throw Error('Pisahkan file latihan dari data lain.');
+     book.demo=book.out.some(x=>x.type==='Target Sales')&&book.out.some(x=>x.type==='INVOICE');
      if(books.some(b=>b.seen.includes('Lama'))&&book.seen.includes('Target Sales')||books.some(b=>b.seen.includes('Target Sales'))&&book.seen.includes('Lama'))throw Error('Pilih salah satu versi target.');
      if(book.seen.includes('Lama')){
       const match=file.name.toUpperCase().match(/(JAN|FEB|MAR|APR|MEI|JUN|JUL|AGU|SEP|OKT|NOV|DES)[ _-]+(20[0-9]{2})/);
@@ -69,7 +72,9 @@ export function setupRaw(renderTable,download){
    download($(id),async()=>{try{await saveWorkbook(filename+'_'+period()+'.xlsx',rows())}catch{$('rawError').textContent='Unduhan gagal. Periksa ukuran file.'}});
   };
  }
- save('rawDemo','Contoh_GPP',()=>template(period(),true));
+ save('rawDemo','Contoh_SQL_Atena',()=>nativeWorkbook(period(),true));
+ save('native','Template_SQL_Atena',()=>nativeWorkbook(period()));
+ save('draft','Draf_Target',()=>prefill(books,period()));
  save('rawBlank','Target_GPP',()=>template(period(),false));
  save('convert','Konversi_GPP',()=>migrate(books,period()));
  $('rawExport').onclick=()=>{
@@ -77,7 +82,7 @@ export function setupRaw(renderTable,download){
   download($('rawExport'),async()=>{
    try{
     const [{default:ExcelJS},{buildReport}]=await Promise.all([import('exceljs/dist/exceljs.min.js'),import('./report.mjs')]);
-    await sendWorkbook('Insentif_Sales_SPV_'+p+'.xlsx',buildReport(new ExcelJS.Workbook(),snapshot,p));
+    await sendWorkbook('Rekap_Insentif_GPP_'+p+'.xlsx',buildReport(new ExcelJS.Workbook(),snapshot,p));
    }catch(err){$('rawError').textContent='Laporan gagal dibuat. '+err.message;throw err}
   });
  };
@@ -88,7 +93,7 @@ export function setupRaw(renderTable,download){
   $('rawTitle').textContent='Simulasi 2027 · '+period();
   $('rawWarning').textContent=report[3].rows.length+' catatan validasi. '+($('rawError').textContent?'Ada file yang tidak dimuat. ':'')+'SCD ditampilkan terpisah. Periksa sumber dan asumsi sebelum pembayaran.';
   $('rawTables').replaceChildren();
-  report.slice(0,6).forEach(({name,headers,rows,formats},i)=>{
+  report.slice(0,7).forEach(({name,headers,rows,formats},i)=>{
    const box=document.createElement('details'),title=document.createElement('summary'),host=document.createElement('div');
    host.id='raw-table-'+i;box.open=i===0;title.textContent=name+' ('+rows.length+')';
    box.append(title,host);$('rawTables').append(box);

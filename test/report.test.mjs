@@ -21,3 +21,27 @@ test('seven branches share one SBY-BUN detail, keep sales and SPV separate',asyn
  assert.equal(read.getWorksheet('BUNTARAN JAN').getCell('A1').text.includes('Buntaran'),true);
  assert.equal(read.worksheets.filter(s=>s.name.startsWith('RINCIAN ')).length,6);
 });
+
+import {nativeWorkbook,prefill} from '../src/native.mjs';
+test('raw SQL and Atena headers, second Subtotal and draft targets',()=>{
+ const p='2027-01';
+ const book=parseBook('contoh.xlsx',nativeWorkbook(p,true).map(x=>[x.name,[x.headers,...x.rows]]));
+ const report=simulate([book],p);
+ assert.equal(report[3].rows.length,0);
+ assert.equal(report[1].rows[1][18],.92);
+ assert.equal(report[6].rows[0][8],20);
+ const draft=prefill([book],p);
+ assert.equal(draft[0].rows.length,2);
+ assert.equal(draft[0].rows[0][2],'0012');
+ assert.equal(draft[0].rows[0][4],'SP01');
+ assert.equal(draft[0].rows[0][8],undefined);
+});
+test('automatic minimum gaps and withheld simulation',()=>{
+ const p='2027-01';
+ const book=parseBook('contoh.xlsx',nativeWorkbook(p,true).map(x=>[x.name,[x.headers,...x.rows]]));
+ book.out.find(x=>x.type==='AO').val=72;
+ book.out.find(x=>x.type==='VISIT').val=76;
+ const result=simulate([book],p);
+ assert.deepEqual(result[6].rows[0].slice(5,9),[0,8,4,20]);
+ assert.equal(result[0].rows[0][10],0);
+});

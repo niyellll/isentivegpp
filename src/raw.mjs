@@ -85,7 +85,7 @@ export function parseBook(name,sheets){
    if(!has(expected))throw Error(sheet+' • kolom '+expected+' tidak ada');
   }
   if(spec&&!columns[spec].every(k=>has(norm(k))))throw Error(sheet+' • judul kolom tidak lengkap');
-  let cab=fileBranch;
+  let cab=title.match(/^(?:SQL|ATENA) (0[1-7]0) /)?.[1]||fileBranch;
   const indexes=new Map(h.map((k,i)=>[k,i]));
   seen.push(type);
   for(let i=pos+1;i<rows.length;i++){
@@ -104,6 +104,11 @@ export function parseBook(name,sheets){
    const c=get('CABANG')||cab;
    if(!c)throw Error(ref+' • cantumkan kode cabang 010–070 di nama file');
    const x={type,ref,c:branch(c),sale,div:norm(get('DIVISI')),pr:norm(get('PRINCIPLE','SUPPLIER')),atena};
+   if(['INVOICE','RETUR','AO'].includes(type)){
+    x.originalId=norm(get('SALESID','KODE_SALES','KD. SALESMAN'));
+    x.salesName=norm(get('SALESNAME','NAMA_SALES','SALESMAN'));
+   }
+   if(type==='VISIT')x.supervisor=norm(get('SPVID','KD. SUPERVISOR'));
    const n=(...ks)=>num(get(...ks),atena);
    if(type==='INVOICE'||type==='RETUR'){
     x.doc=norm(get('FAKTUR','NO. TRANS'));x.val=n('AMOUNT','GRAND TOTAL');
@@ -124,6 +129,7 @@ export function parseBook(name,sheets){
 
 const blank=()=>({gross:0,ret:0,ao:0,fp:0,goal:0,so:0,si:0,plan:0,real:0,docs:0,aoRows:0,errors:new Set(),units:new Set()});
 export function simulate(books,p){
+ const gaps=[];
  const targets=new Map(),sales=new Map(),boss=new Map(),aliases=new Map(),sku=new Map(),docs=new Set(),issues=[],trace=[],results=[],detail=[],focus=[],teams=new Map();
  const issue=(where,msg)=>issues.push([where,msg]);
  const sourceBranches=new Set();
@@ -277,6 +283,12 @@ export function simulate(books,p){
 
   if(errors.size)issue(label,[...errors].join(', '));
   if(/KINO|SOFT HEAVEN|SOPHAVEN/.test(pr+' '+t.div))issue(label,'Hanya skema umum. Periksa ketentuan khusus.');
+  const gap=(target,actual)=>Math.max(0,Math.round((target-actual)*100)/100);
+  gaps.push([c,who,pr,ch,isSales?'Sales':'SPV',t.docs&&om>0?gap(om,net):null,
+   t.aoRows&&ta>0&&threshold>0&&threshold<=1?Math.max(0,Math.ceil(ta*threshold-1e-9)-t.ao):null,
+   t.visit==='YA'&&t.plan>0?Math.max(0,Math.ceil(t.plan*.8)-t.real):null,
+   t.goal&&t.units.size===1&&!errors.has('Cek sumber FP')?gap(t.goal,t.fp):null,[...t.units].join('/'),
+   ch==='MT'&&t.so>0?gap(t.so*.9,t.si):null,!isSales&&scdKnown?gap(t.act,t.scd):null,status]);
   results.push([isSales?'Sales':'SPV',c,who,pr,ch,net,status,errors.size?null:score,errors.size?null:rate,base,amount,scd,role,t.spv||'',t.name||'',t.div||'']);
   detail.push([isSales?'Sales':'SPV',c,who,pr,ch,t.gross,t.ret,net,om,o,t.ao,ta,a,t.fp,t.goal,f,t.si,t.so,sl,t.real,t.plan,v,...pts,t.scd,t.act,t.ref]);
  }
@@ -320,6 +332,7 @@ export function simulate(books,p){
  {name:'Validasi',headers:['Lokasi','Perlu diperiksa'],rows:issues,widths:[60,85]},
  {name:'Sumber',headers:['File','Jenis','Baris','Aktual dipakai','Beda bulan','Di luar KPI'],rows:trace,widths:[55,45]},
  {name:'Rekap Orang',headers:['Peran','Cabang','ID','Nama','Grup','Omzet','Simulasi Rp','SCD terpisah','Grup tertahan'],rows:recap,formats:{6:'#,##0',7:'#,##0',8:'#,##0'}},
+ {name:'Selisih',headers:['Cabang','ID','Principal','Kanal','Peran','Ke target omzet','Ke batas AO','Ke batas visit','Ke target FP','Satuan FP','Ke SL 90%','Kelebihan SCD','Status'],rows:gaps,formats:{6:'#,##0.00',9:'#,##0.00',11:'#,##0.00',12:'#,##0.00'}},
  {name:'Catatan',headers:['Keterangan','Isi'],widths:[26,115],rows:[['Periode',p],['Status','Simulasi skema 2027. Bukan persetujuan pembayaran. Periksa Validasi dan kelengkapan sumber.'],...template(p,false).at(-1).rows.slice(-4)]}
  ];
 }
