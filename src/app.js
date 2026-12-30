@@ -274,7 +274,7 @@ $('run').addEventListener('click', () => {
   renderTable('issues', issueHeaders, issues.map(issueRow));
   if (location.hash !== '#laporan') history.pushState(null, '', '#laporan');
   updateNavigation();
-  $('laporan').scrollIntoView({ block: 'start' });
+  $('oldReport').scrollIntoView({ block: 'start' });
 });
 
 async function download(button, action) {
@@ -326,10 +326,12 @@ function updateNavigation() {
     if (link.hash === current) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
   }
-  if (current === '#skema') $('skema').open = true;
+  if (current === '#skema' || current.endsWith('Rules')) $($('old').hidden ? 'rawRules' : 'oldRules').open = true;
 }
 
 window.addEventListener('hashchange', updateNavigation);
-document.querySelector('.nav-inner a[href="#skema"]').addEventListener('click', () => { $('skema').open = true; });
+document.querySelector('.nav-inner a:last-child').addEventListener('click', () => { $($('old').hidden ? 'rawRules' : 'oldRules').open = true; });
+import { setupRaw } from './panel.js';
+setupRaw(renderTable, download);
 updateNavigation();
 renderSources();

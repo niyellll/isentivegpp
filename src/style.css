@@ -108,3 +108,11 @@ tbody tr:last-child td { border-bottom: none; }
 .sources strong, .sources small { display:inline; margin-right:10px; }
 .sources button { padding:4px 9px; }
 #run { width:100%; min-height:40px; }
+.modes { margin: 0 0 14px; }
+#rawList { max-height: 215px; overflow: auto; overflow-wrap:anywhere; }
+#calc { width:100%; margin-top:10px; }
+#rawTables details { margin-top:16px; }
+#rawTables summary { margin-bottom:10px; }
+#rawTables .table-scroll { max-height:440px; }
+#rawError { white-space:pre-line; overflow-wrap:anywhere; }
+#rawReport, #oldReport, #rawRules, #oldRules { scroll-margin-top:140px; }
