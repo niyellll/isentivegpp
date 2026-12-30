@@ -277,7 +277,7 @@ export function simulate(books,p){
 
   if(errors.size)issue(label,[...errors].join(', '));
   if(/KINO|SOFT HEAVEN|SOPHAVEN/.test(pr+' '+t.div))issue(label,'Hanya skema umum. Periksa ketentuan khusus.');
-  results.push([isSales?'Sales':'SPV',c,who,pr,ch,net,status,errors.size?null:score,errors.size?null:rate,base,amount,scd,role,t.spv||'',t.name||'']);
+  results.push([isSales?'Sales':'SPV',c,who,pr,ch,net,status,errors.size?null:score,errors.size?null:rate,base,amount,scd,role,t.spv||'',t.name||'',t.div||'']);
   detail.push([isSales?'Sales':'SPV',c,who,pr,ch,t.gross,t.ret,net,om,o,t.ao,ta,a,t.fp,t.goal,f,t.si,t.so,sl,t.real,t.plan,v,...pts,t.scd,t.act,t.ref]);
  }
  for(const t of targets.values()){
@@ -314,7 +314,7 @@ export function simulate(books,p){
   recap.push(r);
  }
  return [
- {name:'Simulasi',headers:['Peran','Cabang','ID','Principal','Kanal','Omzet neto','Syarat','Skor','Tarif skor','Dasar','Simulasi Rp','SCD terpisah','Skema','SPV','Nama'],rows:results,formats:{6:'#,##0',9:'0%',10:'#,##0',11:'#,##0',12:'#,##0'}},
+ {name:'Simulasi',headers:['Peran','Cabang','ID','Principal','Kanal','Omzet neto','Syarat','Skor','Tarif skor','Dasar','Simulasi Rp','SCD terpisah','Skema','SPV','Nama','Divisi'],rows:results,formats:{6:'#,##0',9:'0%',10:'#,##0',11:'#,##0',12:'#,##0'}},
  {name:'Rincian',headers:['Peran','Cabang','ID','Principal','Kanal','Invoice','Retur','Omzet','Target omzet','% omzet','AO','Target AO','% AO','FP','Target FP','% FP','SI','SO','SL','Visit','Plan','% Visit','Poin omzet','Poin AO','Poin FP','Poin SL','Target SCD','Aktual SCD','Sumber target'],rows:detail,formats:{10:'0.00%',13:'0.00%',16:'0.00%',19:'0.00%',22:'0.00%'}},
  {name:'SKU',headers:['Cabang','Sales','Principal','SKU','Satuan','Target','Aktual','Rasio'],rows:focus,formats:{8:'0.00%'}},
  {name:'Validasi',headers:['Lokasi','Perlu diperiksa'],rows:issues,widths:[60,85]},

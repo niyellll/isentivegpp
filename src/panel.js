@@ -1,4 +1,4 @@
-import {saveWorkbook} from './excel.js';
+import {saveWorkbook,sendWorkbook} from './excel.js';
 import {simulate,template,migrate} from './raw.mjs';
 export function setupRaw(renderTable,download){
  const $=id=>document.getElementById(id);
@@ -72,7 +72,15 @@ export function setupRaw(renderTable,download){
  save('rawDemo','Contoh_GPP',()=>template(period(),true));
  save('rawBlank','Target_GPP',()=>template(period(),false));
  save('convert','Konversi_GPP',()=>migrate(books,period()));
- save('rawExport','Simulasi_GPP',()=>report);
+ $('rawExport').onclick=()=>{
+  const snapshot=report, p=period();
+  download($('rawExport'),async()=>{
+   try{
+    const [{default:ExcelJS},{buildReport}]=await Promise.all([import('exceljs/dist/exceljs.min.js'),import('./report.mjs')]);
+    await sendWorkbook('Insentif_Sales_SPV_'+p+'.xlsx',buildReport(new ExcelJS.Workbook(),snapshot,p));
+   }catch(err){$('rawError').textContent='Laporan gagal dibuat. '+err.message;throw err}
+  });
+ };
  $('calc').onclick=()=>{
   if(!$('period').reportValidity())return;
   try{report=simulate(books,period())}

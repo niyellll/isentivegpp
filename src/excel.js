@@ -31,6 +31,10 @@ export async function saveWorkbook(filename, sheets) {
     sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
     for (const [column, format] of Object.entries(formats)) sheet.getColumn(Number(column)).numFmt = format;
   }
+  return sendWorkbook(filename, workbook);
+}
+
+export async function sendWorkbook(filename, workbook) {
   const blob = new Blob([await workbook.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
   const link = Object.assign(document.createElement('a'), { href: url, download: filename });
