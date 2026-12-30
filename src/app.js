@@ -49,12 +49,68 @@ function showColumns() {
   }
 }
 
+function readRows(sheet, header, mapping) {
+  const rows = [];
+  sheet.eachRow((row, line) => {
+    if (line <= header) return;
+    const values = Object.fromEntries(mapping.map(([field, index]) => {
+      const cell = row.getCell(index);
+      const value = cellValue(cell);
+      const isCode = ['branch', 'company', 'supervisor', 'sales'].includes(field);
+      const text = isCode && typeof value === 'number' && /^0+$/.test(cell.numFmt) ? String(value).padStart(cell.numFmt.length, '0') : value;
+      return [field, text];
+    }));
+    if (Object.values(values).some(value => value != null && String(value).trim())) rows.push({ line, ...values });
+  });
+  return rows;
+}
+
+const templateSheets = new Map([
+  ['realisasi sql', ['actual', 'SQL']], ['realisasi atena', ['actual', 'ATENA']],
+  ['target spv', ['target']], ['bobot', ['rules']],
+]);
+
+function importTemplate(workbook, file) {
+  const batch = [];
+  for (const sheet of workbook.worksheets) {
+    const name = normalized(sheet.name);
+    if (name === 'panduan kpi' || sheet.actualRowCount < 2) continue;
+    if (!templateSheets.has(name)) return false;
+    const [kind, source] = templateSheets.get(name);
+    const columns = [];
+    sheet.getRow(1).eachCell((cell, index) => {
+      columns.push([normalized(cellValue(cell)), index]);
+    });
+    const mapping = fields[kind].map(field => [field, columns.find(([key]) => key === normalized(field))?.[1]]);
+    if (mapping.some(([, index]) => !index) || columns.length !== mapping.length) return false;
+    const rows = readRows(sheet, 1, mapping);
+    if (!rows.length) continue;
+    if ([...imports, ...batch].some(item => item.kind === kind && item.source === source)) {
+      notify(sheet.name + ' sudah dimuat. Hapus data lama sebelum mengganti, atau tambahkan data berbeda secara manual.');
+      return true;
+    }
+    batch.push({ kind, source, file: file.name, sheet: sheet.name, rows });
+  }
+  if (!batch.length) return false;
+  if (!imports.length) {
+    const periods = new Set(batch.flatMap(item => item.kind === 'rules' ? [] : item.rows.map(row => String(row.period).trim())));
+    const [period] = periods;
+    if (periods.size === 1 && /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(period)) $('period').value = period;
+  }
+  imports.push(...batch);
+  renderSources();
+  return true;
+}
+
 $('file').addEventListener('change', async () => {
   const version = ++loadVersion;
   opened = undefined;
   $('mapping').hidden = true;
+  $('manual').open = false;
+  $('manual').hidden = true;
   const file = $('file').files[0];
   notify();
+  $('filename').textContent = file ? 'Membaca file…' : 'Belum ada file dipilih';
   if (!file) return;
   try {
     const workbook = await readWorkbook(file);
@@ -65,8 +121,16 @@ $('file').addEventListener('change', async () => {
     $('header-row').value = 1;
     showColumns();
     $('mapping').hidden = false;
+    $('filename').textContent = file.name;
+    $('manual').hidden = false;
+    if (!importTemplate(workbook, file)) {
+      notify('Template kosong atau format berbeda. Pilih sheet berisi data dan periksa kolomnya.');
+      $('manual').open = true;
+    }
   } catch {
-    if (version === loadVersion) notify('Workbook tidak dapat dibaca. Gunakan file .xlsx yang bisa dibuka tanpa kata sandi.');
+    if (version !== loadVersion) return;
+    $('filename').textContent = file.name;
+    notify('Workbook tidak dapat dibaca. Gunakan file .xlsx yang bisa dibuka tanpa kata sandi.');
   }
 });
 
@@ -89,22 +153,11 @@ $('mapping').addEventListener('submit', event => {
     notify('Pilih satu kolom berbeda untuk setiap kolom wajib.');
     return;
   }
-  if (imports.some(item => item.file === workbook.name && item.sheet === sheet.name && item.kind === kind)) {
+  if (imports.some(item => item.file === workbook.name && item.sheet === sheet.name)) {
     notify('Sheet ini sudah dimuat untuk jenis data tersebut.');
     return;
   }
-  const rows = [];
-  sheet.eachRow((row, line) => {
-    if (line <= header) return;
-    const values = Object.fromEntries(mapping.map(([field, index]) => {
-      const cell = row.getCell(index);
-      const value = cellValue(cell);
-      const isCode = ['branch', 'company', 'supervisor', 'sales'].includes(field);
-      const text = isCode && typeof value === 'number' && /^0+$/.test(cell.numFmt) ? String(value).padStart(cell.numFmt.length, '0') : value;
-      return [field, text];
-    }));
-    if (Object.values(values).some(value => value != null && String(value).trim())) rows.push({ line, ...values });
-  });
+  const rows = readRows(sheet, header, mapping);
   if (!rows.length) {
     notify('Tidak ada data pada kolom yang dipilih.');
     return;
@@ -124,14 +177,16 @@ function renderSources() {
   invalidate();
   const list = $('sources');
   list.replaceChildren();
-  if (!imports.length) list.append(Object.assign(document.createElement('li'), { textContent: 'Belum ada Excel yang dimuat.' }));
+
   imports.forEach((item, index) => {
     const row = document.createElement('li');
     const caption = document.createElement('div');
     const title = document.createElement('strong');
     title.textContent = item.source ?? (item.kind === 'target' ? 'Target SPV' : 'Bobot & skema');
     const meta = document.createElement('small');
-    meta.textContent = item.file + ' / ' + item.sheet + ' · ' + format.format(item.rows.length) + ' baris';
+    meta.textContent = format.format(item.rows.length) + ' baris';
+    meta.title = item.file + ' / ' + item.sheet;
+    if (new Set(imports.map(entry => entry.file)).size > 1) meta.textContent += ' · ' + item.file;
     caption.append(title, meta);
     const remove = Object.assign(document.createElement('button'), { textContent: 'Hapus', type: 'button' });
     remove.setAttribute('aria-label', 'Hapus ' + title.textContent + ' ' + item.file + ' ' + item.sheet);
@@ -142,10 +197,20 @@ function renderSources() {
     row.append(caption, remove);
     list.append(row);
   });
-  const counts = { SQL: 0, ATENA: 0, target: 0, rules: 0 };
-  for (const item of imports) counts[item.source ?? item.kind]++;
-  for (const [kind, count] of Object.entries(counts)) $('count-' + kind.toLowerCase()).textContent = format.format(count);
-  $('run').disabled = !['actual', 'target'].every(kind => imports.some(item => item.kind === kind));
+  const has = kind => imports.some(item => item.kind === kind);
+  $('run').disabled = !has('actual') || !has('target');
+  $('ready').textContent = !imports.length ? 'Data akan muncul setelah file dipilih.'
+    : !has('actual') ? 'Tambahkan realisasi SQL atau Atena.'
+    : !has('target') ? 'Tambahkan target SPV.'
+    : !has('rules') ? 'KPI siap dihitung. Tambahkan bobot untuk nominal insentif.'
+    : imports.length + ' sheet siap dihitung untuk ' + $('period').value + '.';
+  if (!imports.length && opened) {
+    $('file').value = '';
+    $('filename').textContent = 'Belum ada file dipilih';
+    $('manual').hidden = true;
+    opened = undefined;
+    notify();
+  }
 }
 
 const kpiHeaders = ['Cabang', 'PT', 'ID SPV', 'ID Sales', 'Kanal', 'Indikator', 'Target', 'Realisasi', 'Pencapaian (%)'];
@@ -185,7 +250,7 @@ function renderTable(id, headers, rows, percentColumns = []) {
   if (rows.length > 100) host.append(Object.assign(document.createElement('p'), { textContent: 'Menampilkan 100 dari ' + format.format(rows.length) + ' baris. Excel memuat semua baris.' }));
 }
 
-$('period').addEventListener('input', invalidate);
+$('period').addEventListener('input', renderSources);
 $('run').addEventListener('click', () => {
   if (!$('period').reportValidity()) return;
   report = calculate(imports, $('period').value);

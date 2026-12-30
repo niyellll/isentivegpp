@@ -95,3 +95,16 @@ tbody tr:last-child td { border-bottom: none; }
   .hero { padding: 19px; }
   .stats { grid-template-columns: 1fr; }
 }
+#impor .card { min-width: 0; }
+.picker { position: relative; display:flex; align-items:center; flex-direction:row; gap:12px; border:1px dashed #90b8da; border-radius:10px; padding:18px; background:var(--pale-blue); margin:16px 0; }
+.picker input { position:absolute; inset:0; opacity:0; height:100%; cursor:pointer; }
+.picker:focus-within { outline:2px solid var(--blue); }
+.picker span { flex:none; color:white; background:var(--blue); padding:10px 13px; border-radius:7px; }
+.picker strong { overflow-wrap:anywhere; font-weight:500; }
+.downloads { display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:13px; }
+#manual { margin-top:18px; font-size:13px; color:var(--deep-blue); }
+#manual form { margin-top:14px; }
+.sources li { padding:6px 0; }
+.sources strong, .sources small { display:inline; margin-right:10px; }
+.sources button { padding:4px 9px; }
+#run { width:100%; min-height:40px; }

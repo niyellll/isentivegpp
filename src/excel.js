@@ -66,7 +66,7 @@ export function downloadTemplate(period) {
   const guide = period ? [
     ['Simulasi ' + period, 'Data fiktif. Bobot dan nominal hanya untuk latihan. Jangan gunakan untuk pembayaran.'],
     ['1. Pilih periode', 'Gunakan periode ' + period + ' di aplikasi. Mulai dengan daftar impor kosong.'],
-    ['2. Tambahkan data', 'Impor empat sheet pertama satu per satu sesuai jenisnya. Gunakan baris judul 1.'],
+    ['2. Tambahkan data', 'Pilih file sekali. Empat sheet data akan dimuat otomatis.'],
     ['3. Hitung simulasi', 'Hasil contoh dengan mesin saat ini adalah SPV01 Rp450.000 dan SPV02 Rp500.000.'],
     ['4. Data asli', 'Gunakan template kosong untuk data asli agar contoh tidak ikut terhitung.'],
     ['Kode', 'Simpan branch dan sales sebagai teks agar nol di depan tetap ada.'],

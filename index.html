@@ -23,42 +23,30 @@
 </div>
 <main class="shell">
   <section class="intro" id="dashboard">
-    <div><h1>Perhitungan insentif</h1><p>Gabungkan realisasi SQL dan Atena dengan target supervisor dan skema bobot.</p></div>
+    <div><h1>Perhitungan insentif</h1><p>Pilih periode, unggah Excel, lalu hitung simulasi.</p></div>
     <label class="period">Periode laporan<input id="period" type="month" value="2026-08" required></label>
   </section>
   <aside class="notice"><strong>Mode simulasi.</strong> Perhitungan perlu diverifikasi dengan skema resmi GPP sebelum pembayaran.</aside>
-  <section class="hero" aria-labelledby="workflow-title">
-    <h2 id="workflow-title">Dari workbook ke rekap insentif</h2>
-    <p>Muat realisasi dan target SPV untuk melihat pencapaian. Tambahkan bobot untuk menghitung insentif.</p>
-    <a class="button" href="#impor">Buka impor Excel</a>
-  </section>
-  <section class="overview" aria-label="Ringkasan data dimuat">
-    <div class="card"><span>Realisasi SQL</span><strong id="count-sql">0</strong><small>Sheet dimuat</small></div>
-    <div class="card"><span>Realisasi Atena</span><strong id="count-atena">0</strong><small>Sheet dimuat</small></div>
-    <div class="card"><span>Target SPV</span><strong id="count-target">0</strong><small>Sheet dimuat</small></div>
-    <div class="card"><span>Bobot &amp; skema</span><strong id="count-rules">0</strong><small>Sheet dimuat</small></div>
-  </section>
   <div class="layout" id="impor">
     <section class="card">
-      <h2>Impor Excel</h2>
-      <p>Pilih jenis data, sheet, dan kolom dari setiap workbook. File diproses di browser.</p>
-      <div class="form-grid">
-        <label>Jenis data<select id="kind"><option value="actual:SQL">Realisasi · SQL</option><option value="actual:ATENA">Realisasi · Atena</option><option value="target">Target SPV</option><option value="rules">Bobot & skema</option></select></label>
-        <label>Workbook<input id="file" type="file" accept=".xlsx"></label>
-      </div>
+      <h2>1. Pilih file Excel</h2>
+      <p>Semua sheet dalam template GPP dibaca otomatis.</p>
+      <label class="picker"><input id="file" type="file" accept=".xlsx" aria-label="Pilih file Excel"><span>Pilih file .xlsx</span><strong id="filename">Belum ada file dipilih</strong></label>
       <p id="import-error" class="error" role="alert" hidden></p>
-      <form id="mapping" hidden>
-        <div class="form-grid"><label>Sheet<select id="sheet"></select></label><label>Baris judul kolom<input type="number" id="header-row" min="1" value="1" required></label></div>
-        <div class="form-grid" id="columns"></div>
-        <button class="primary" type="submit">Tambahkan data</button>
-      </form>
-      <button type="button" id="example">Unduh template dengan contoh</button>
-      <p class="hint">Data fiktif GT dan MT mengikuti periode laporan. Impor empat sheet pertama sesuai jenis data. Lihat Panduan KPI untuk hasil simulasi.</p>
-      <button type="button" id="template">Unduh template kosong</button>
+      <div class="downloads">Unduh template <button type="button" id="example">Dengan contoh</button><button type="button" id="template">Kosong</button></div>
+      <details id="manual" hidden>
+        <summary>Atur sheet dan kolom manual</summary>
+        <form id="mapping" hidden>
+          <label>Jenis data<select id="kind"><option value="actual:SQL">Realisasi · SQL</option><option value="actual:ATENA">Realisasi · Atena</option><option value="target">Target SPV</option><option value="rules">Bobot & skema</option></select></label>
+          <div class="form-grid"><label>Sheet<select id="sheet"></select></label><label>Baris judul<input type="number" id="header-row" min="1" value="1" required></label></div>
+          <div class="form-grid" id="columns"></div>
+          <button class="primary" type="submit">Tambahkan data</button>
+        </form>
+      </details>
     </section>
     <section class="card">
-      <h2>Data dimuat</h2>
-      <p class="hint">Isi satu indikator per baris (Omzet, AO, Visit, FP, SL, SCO). Untuk rincian per sales, isi ID sales pada target dan realisasi. Samakan kanal GT, MT atau Kosmetik di semua sheet jika bobot berbeda. Gunakan kode PT dan ID SPV yang sama pada realisasi dan target. Pastikan transaksi SQL dan Atena tidak tumpang tindih.</p>
+      <h2>2. Periksa data</h2>
+      <p id="ready" role="status"></p>
       <ul id="sources" class="sources"></ul>
       <button type="button" class="primary" id="run" disabled>Hitung simulasi</button>
     </section>
