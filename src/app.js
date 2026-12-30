@@ -225,6 +225,9 @@ async function download(button, action) {
   }
 }
 
+$("example").addEventListener("click", () => {
+  if ($("period").reportValidity()) download($("example"), () => downloadTemplate($("period").value));
+});
 $('template').addEventListener('click', () => download($('template'), downloadTemplate));
 $('export').addEventListener('click', () => {
   if (!report) return;
