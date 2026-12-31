@@ -5,10 +5,33 @@ import {simulate,template,migrate} from './raw.mjs';
 export function setupRaw(renderTable,download,kpi){
  const $=id=>document.getElementById(id);
  const books=[];
- const selected=()=>$('templateBranch').value;
- locations.forEach((city,i)=>{
-  const code='0'+(i+1)+'0';
-  $('templateBranch').add(new Option(code+' · '+city,code));
+ const trigger=$('templateBranch'), choices=$('branchOptions');
+ const selected=()=>trigger.value;
+ function expand(open){
+  choices.hidden=!open;
+  trigger.setAttribute('aria-expanded',String(open));
+ }
+ trigger.onclick=()=>expand(choices.hidden);
+ choices.onkeydown=event=>{
+  if(event.key==='Escape'){expand(false);trigger.focus({preventScroll:true})}
+ };
+ ['Semua cabang',...locations].forEach((city,i)=>{
+  const code=i?'0'+i+'0':'';
+  const option=document.createElement('button');
+  option.type='button';
+  option.textContent=code?code+' · '+city:city;
+  option.setAttribute('aria-pressed',String(!i));
+  option.onclick=()=>{
+   trigger.value=code;
+   $('branchName').textContent=option.textContent;
+   for(const el of choices.children)el.setAttribute('aria-pressed',String(el===option));
+   expand(false);
+   trigger.focus({preventScroll:true});
+  };
+  choices.append(option);
+ });
+ document.addEventListener('click',event=>{
+  if(!choices.hidden&&!trigger.contains(event.target)&&!choices.contains(event.target))expand(false);
  });
  let report,busy=false;
  const period=()=>$('period').value;

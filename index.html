@@ -29,7 +29,22 @@
     <section class="card">
       <h2>1. Pilih file Excel</h2>
       <label class="picker"><input id="rawFiles" type="file" multiple accept=".xls,.xlsx" aria-label="Pilih file Excel"><span>Pilih file Excel</span><strong id="loadText">.xls atau .xlsx</strong></label>
-      <div class="downloads"><label>Cabang template<select id="templateBranch"><option value="">Semua cabang</option></select></label><button id="rawDemo">Contoh</button><button id="native">SQL + Atena</button><button id="rawBlank">Target</button></div>
+      <div class="downloads">
+        <div class="branch-select">
+          <span id="branchCaption">Cabang template</span>
+          <button type="button" id="templateBranch" aria-controls="branchOptions" aria-expanded="false" aria-labelledby="branchCaption branchName">
+            <span id="branchName">Semua cabang</span>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+          </button>
+        </div>
+        <div class="download-choice">
+          <span id="downloadCaption">Unduh template</span>
+          <div class="download-buttons" role="group" aria-labelledby="downloadCaption">
+            <button id="rawDemo">Contoh</button><button id="native">SQL + Atena</button><button id="rawBlank">Target</button>
+          </div>
+        </div>
+        <div id="branchOptions" hidden role="group" aria-labelledby="branchCaption"></div>
+      </div>
       <p id="rawError" role="alert" class="error"></p>
       <p id="import-error" role="alert" class="error" hidden></p>
       <details id="manual" hidden>
