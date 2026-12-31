@@ -1,12 +1,13 @@
 import {branchTemplate,locations} from './branches.mjs';
 import {prefill} from './native.mjs';
 import {saveWorkbook,sendWorkbook} from './excel.js';
-import {simulate,template,migrate} from './raw.mjs';
+import {simulate,migrate} from './raw.mjs';
 export function setupRaw(renderTable,download,kpi){
  const $=id=>document.getElementById(id);
  const books=[];
  const trigger=$('templateBranch'), choices=$('branchOptions');
- const selected=()=>trigger.value;
+ const picked=new Set();
+ const selected=()=>[...picked].sort();
  function expand(open){
   choices.hidden=!open;
   trigger.setAttribute('aria-expanded',String(open));
@@ -19,14 +20,21 @@ export function setupRaw(renderTable,download,kpi){
   const code=i?'0'+i+'0':'';
   const option=document.createElement('button');
   option.type='button';
+  option.dataset.code=code;
   option.textContent=code?code+' · '+city:city;
   option.setAttribute('aria-pressed',String(!i));
   option.onclick=()=>{
-   trigger.value=code;
-   $('branchName').textContent=option.textContent;
-   for(const el of choices.children)el.setAttribute('aria-pressed',String(el===option));
-   expand(false);
-   trigger.focus({preventScroll:true});
+   if(!code)picked.clear();
+   else if(picked.has(code)){
+    if(picked.size>1)picked.delete(code);
+   }else picked.add(code);
+   const codes=selected();
+   const all=!codes.length||codes.length===locations.length;
+   $('branchName').textContent=all?'Semua cabang':codes.length===1?choices.querySelector('[data-code="'+codes[0]+'"]').textContent:codes.length+' cabang';
+   trigger.title=all?'Semua cabang':codes.join(', ');
+   for(const el of choices.children){
+    el.setAttribute('aria-pressed',String(el.dataset.code?picked.has(el.dataset.code):all));
+   }
   };
   choices.append(option);
  });
@@ -126,11 +134,11 @@ export function setupRaw(renderTable,download,kpi){
    download($(id),async()=>{try{await saveWorkbook((typeof filename==='function'?filename():filename)+'_'+period()+'.xlsx',rows())}catch{$('rawError').textContent='Unduhan gagal. Periksa ukuran file.'}});
   };
  }
- const suffix=()=>selected()?'Cabang_'+selected():'7_Cabang';
+ const suffix=()=>picked.size&&picked.size<locations.length?'Cabang_'+selected().join('_'):'7_Cabang';
  save('rawDemo',()=> 'Contoh_'+suffix(),()=>branchTemplate(period(),true,selected()));
  save('native',()=> 'Template_'+suffix(),()=>branchTemplate(period(),false,selected()));
  save('draft','Draf_Target',()=>prefill(books,period()));
- save('rawBlank','Target_GPP',()=>template(period(),false));
+ save('rawBlank',()=> 'Target_GPP_'+suffix(),()=>branchTemplate(period(),false,selected(),true));
  save('convert','Konversi_GPP',()=>migrate(books,period()));
  $('rawExport').onclick=()=>{
   const snapshot=report, p=period();

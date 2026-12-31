@@ -84,3 +84,22 @@ test('single branch exports remain readable with missing supervisor metrics and 
  assert.ok(read.getWorksheet('LAMONGAN JAN'));
  assert.equal(read.getWorksheet('KENJERAN JAN'),undefined);
 });
+
+test('templates and simulation preserve each selection of 1–7 branches',()=>{
+ const p='2027-01';
+ const codes=['070','010','060','020','050','030','040'];
+ for(let n=1;n<=7;n++){
+  const selected=codes.slice(0,n).sort();
+  for(const [demo,targetOnly] of [[true,false],[false,false],[false,true]]){
+   const sheets=branchTemplate(p,demo,selected,targetOnly);
+   assert.deepEqual(sheets[0].rows.map(row=>row[0]),selected);
+   const sources=sheets.filter(s=>s.type);
+   assert.equal(sources.length,targetOnly?0:12+24*(n-1));
+   if(!demo)continue;
+   const book=parseBook('contoh.xlsx',sheets.map(s=>[s.name,[s.headers,...s.rows]]));
+   const result=simulate([book],p);
+   assert.deepEqual(result[3].rows,[]);
+   assert.deepEqual([...new Set(result[0].rows.map(row=>row[1]))].sort(),selected);
+  }
+ }
+});

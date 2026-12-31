@@ -6,16 +6,26 @@ const labels=['BBM','FAS','GPP','ATENA'];
 const channels=['GT','KOSMETIK','MT','MT'];
 const principals=['Arunika','Cempaka','Lentera','Purnama'];
 const names=['Ayu','Bima','Citra','Damar','Eka','Farah','Galih','Hana','Indra','Jati','Kirana','Laras','Maya','Nanda'];
-export function branchTemplate(p,demo,selected=""){
+export function branchTemplate(p,demo,selected="",targetOnly=false){
+ const codes=new Set(Array.isArray(selected)?selected:selected?[selected]:[]);
  const [sales,fp,spv,alias,guide]=template(p,false);
  const index={name:'Daftar Cabang',headers:['Cabang','Nama cabang','Sumber','Sheet data','Sales','SPV','Keterangan'],widths:[14,22,38,16,14,14,62],rows:[]};
  const result=[index,sales,fp,spv,alias,guide];
- guide.rows.unshift([selected?'Cabang '+selected:'Tujuh cabang',demo?'Latihan dengan data fiktif. Unggah hanya file ini, lalu klik Hitung simulasi.':'Untuk data asli, isi target dan pilih ekspor bulanan atau isi sheet per sumber. Jangan masukkan keduanya.'],
+ guide.rows.unshift([codes.size?'Cabang '+[...codes].sort().join(', '):'Tujuh cabang',targetOnly?'Isi target untuk cabang yang tercantum di Daftar Cabang.':demo?'Latihan dengan data fiktif. Unggah hanya file ini, lalu klik Hitung simulasi.':'Untuk data asli, isi target dan pilih ekspor bulanan atau isi sheet per sumber. Jangan masukkan keduanya.'],
   ['Nama sheet','SQL 010 BBM OMSET berarti sumber SQL, cabang 010, BBM, data omzet. GPP mencakup folder GPP dan MJS.'],
   ['Buntaran','Bila data 070 tercatat di 010 dan ID ada di keduanya, isi Padanan. Jangan menggandakan ekspor.']);
+ if(targetOnly){
+  guide.rows.splice(1,1);
+  index.headers=['Cabang','Nama cabang'];
+  index.widths=[14,22];
+ }
  for(const [i,city] of locations.entries()){
   const c='0'+(i+1)+'0', sources=i===6?[0,3]:[0,1,2,3];
-  if(selected&&c!==selected)continue;
+  if(codes.size&&!codes.has(c))continue;
+  if(targetOnly){
+   index.rows.push([c,city]);
+   continue;
+  }
   index.rows.push([c,city,sources.map(j=>j===2?'GPP & MJS':labels[j]).join(', '),sources.length*6,demo?sources.length*2:null,demo?sources.length:null,i===6?'Periksa juga padanan 010.':demo?'Data latihan':'Isi dari ekspor cabang.']);
   for(const j of sources){
    const sql=j!==3, group=labels[j],ch=channels[j],pr=principals[j],div=pr.toUpperCase(),boss='SP'+c+(j+1);
