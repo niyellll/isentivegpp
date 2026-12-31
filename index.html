@@ -29,7 +29,7 @@
     <section class="card">
       <h2>1. Pilih file Excel</h2>
       <label class="picker"><input id="rawFiles" type="file" multiple accept=".xls,.xlsx" aria-label="Pilih file Excel"><span>Pilih file Excel</span><strong id="loadText">.xls atau .xlsx</strong></label>
-      <div class="downloads">Unduh template <button id="rawDemo">Contoh 7 cabang</button><button id="native">SQL + Atena</button><button id="rawBlank">Target</button></div>
+      <div class="downloads"><label>Cabang template<select id="templateBranch"><option value="">Semua cabang</option></select></label><button id="rawDemo">Contoh</button><button id="native">SQL + Atena</button><button id="rawBlank">Target</button></div>
       <p id="rawError" role="alert" class="error"></p>
       <p id="import-error" role="alert" class="error" hidden></p>
       <details id="manual" hidden>
@@ -45,6 +45,9 @@
     <section class="card">
       <h2>2. Periksa data</h2>
       <p id="rawStatus" role="status"></p>
+      <label id="unitChoice" hidden>Satuan untuk target FP yang kosong
+        <select id="unitFP"><option value="">Belum ditentukan</option><option value="RP">Rupiah</option><option value="QTY">Jumlah barang</option></select>
+      </label>
       <ul class="sources" id="rawList"></ul>
       <ul id="sources" class="sources" hidden></ul>
       <button id="draft" hidden>Buat target dari data mentah</button>
@@ -57,6 +60,7 @@
     <section class="card results" id="rawReport" hidden>
       <div class="results-head"><h2 id="rawTitle"></h2><button id="rawExport">Unduh laporan Excel</button></div>
       <p class="notice" id="rawWarning"></p>
+      <p id="exportMessage" role="status" class="error" hidden></p>
       <div id="rawTables"></div>
     </section>
     <div class="card results" id="results" hidden>

@@ -1,14 +1,18 @@
 import {tiers,weights} from './memo.mjs';
 const norm=v=>String(v??'').trim().replace(/\s+/g,' ').toUpperCase();
 const id=v=>norm(v).replace(/^0+(?=\d+$)/,'');
-const branch=v=>norm(v).padStart(3,'0');
+const branch=v=>{
+ const text=norm(v);
+ return places[text]||text.match(/^0[1-7]0(?=\s|$)/)?.[0]||text.padStart(3,'0');
+};
 const places={BUNTARAN:'070',SURABAYA:'010',GEDANGAN:'030',GRESIK:'020',JOMBANG:'050',LAMONGAN:'040',MALANG:'060'};
 const key=(...a)=>JSON.stringify(a);
 const months='JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ');
 function month(v){
  if(v instanceof Date)return v.toISOString().slice(0,7);
  const s=norm(v).split(' ')[0];
- if(/^\d{4}-\d\d/.test(s))return s.slice(0,7);
+ if(/^\d{4}[-/]\d{1,2}(?:$|[-/])/.test(s))return s.slice(0,4)+'-'+s.split(/[-/]/)[1].padStart(2,'0');
+ if(/^\d{1,2}[-/]\d{4}$/.test(s))return s.slice(-4)+'-'+s.split(/[-/]/)[0].padStart(2,'0');
  const [,m,y]=s.split(/[-/]/);
  if(!m||!y)return '';
  return (y.length===2?'20':'')+y+'-'+String(Number(m)||months.indexOf(m)+1).padStart(2,'0');
@@ -70,9 +74,9 @@ export function parseBook(name,sheets){
  for(const [sheet,rows] of sheets){
   const title=norm(sheet);
   if(['DAFTAR CABANG','PANDUAN','OMSET (EDIT)','CEK TARGET'].includes(title))continue;
-  const pos=rows.slice(0,20).findIndex(r=>r?.some(x=>['PERIODE','CABANG SUMBER','SALES ID','SALESID','KODE_SALES','SLSID','SLS','KD. SALESMAN'].includes(norm(x))));
+  const pos=rows.slice(0,20).findIndex(r=>r?.some(x=>['CABANG','PERIODE','CABANG SUMBER','SALES ID','SALESID','KODE_SALES','SLSID','SLS','KD. SALESMAN'].includes(norm(x))));
   if(pos<0){
-   if(Object.hasOwn(exampleHeaders,title)||title==='OMSET')throw Error(sheet+' • judul sumber tidak dikenali');
+   if(rows.some(row=>row?.some(x=>norm(x)))&&(Object.hasOwn(exampleHeaders,title)||title==='OMSET'))throw Error(sheet+' • judul sumber tidak dikenali');
    continue;
   }
   const h=rows[pos].map(norm), has=x=>h.includes(x), atena=has('KD. SALESMAN');
@@ -84,7 +88,11 @@ export function parseBook(name,sheets){
    const expected=type==='INVOICE'?(atena?'TGL. TERKIRIM':'DELIVERY'):(atena?'TGL. NOTA':'PRINT');
    if(!has(expected))throw Error(sheet+' • kolom '+expected+' tidak ada');
   }
-  if(spec&&!columns[spec].every(k=>has(norm(k))))throw Error(sheet+' • judul kolom tidak lengkap');
+  if(spec){
+   const required={'Target Sales':['Cabang','ID Sales','Target Omzet'], 'Target SPV':['Cabang','SPV'], 'Fokus Produk':['Cabang','ID Sales','SKU','Target'],Padanan:columns.Padanan};
+   const missing=required[spec].filter(k=>!has(norm(k)));
+   if(missing.length&&rows.slice(pos+1).some(r=>r?.some(x=>norm(x))))throw Error(sheet+' • kolom yang kurang: '+missing.join(', '));
+  }
   let cab=title.match(/^(?:SQL|ATENA) (0[1-7]0) /)?.[1]||fileBranch;
   const indexes=new Map(h.map((k,i)=>[k,i]));
   seen.push(type);
@@ -128,7 +136,7 @@ export function parseBook(name,sheets){
 }
 
 const blank=()=>({gross:0,ret:0,ao:0,fp:0,goal:0,so:0,si:0,plan:0,real:0,docs:0,aoRows:0,errors:new Set(),units:new Set()});
-export function simulate(books,p){
+export function simulate(books,p,defaultUnit=''){
  const gaps=[];
  const targets=new Map(),sales=new Map(),boss=new Map(),aliases=new Map(),sku=new Map(),docs=new Set(),issues=[],trace=[],results=[],detail=[],focus=[],teams=new Map();
  const issue=(where,msg)=>issues.push([where,msg]);
@@ -145,10 +153,11 @@ export function simulate(books,p){
    else aliases.set(k,[branch(v[3]),norm(v[4])]);
    continue;
   }
-  if(type!=='Lama'&&month(v[0])!==p){if(!month(v[0]))issue(ref,'Periode kosong atau salah');continue}
+  if(type!=='Lama'&&norm(v[0])&&month(v[0])!==p){if(!month(v[0]))issue(ref,'Periode salah');continue}
+  if(type!=='Lama'&&!norm(v[0]))issue(ref,'Periode kosong • memakai '+p);
   const c=branch(v[1]);
   if(type==='Lama'&&sourceBranches.size&&!sourceBranches.has(c)&&!(c==='070'&&sourceBranches.has('010')))continue;
-  if(!v[1]||!norm(v[2])){issue(ref,'Cabang atau ID kosong');continue}
+  if(!/^0[1-7]0$/.test(c)||!norm(v[2])){issue(ref,'Cabang atau ID kosong');continue}
   if(type==='Target SPV'){
    const [, ,who,pr,ch,role,a,b,scd,act]=v.map(norm);
    add(boss,key(c,who,pr,ch),{...blank(),c,who,pr,ch,role,om:num(a),ta:num(b),scd:num(scd),act:num(act),ref});
@@ -164,8 +173,9 @@ export function simulate(books,p){
   }
  }
  for(const {v,ref} of products){
-  const c=branch(v[1]),who=id(v[2]),t=targets.get(key(c,who,norm(v[3]))),code=id(v[4]),amount=num(v[5]),unit=norm(v[6]);
+  const c=branch(v[1]),who=id(v[2]),t=targets.get(key(c,who,norm(v[3]))),code=id(v[4]),amount=num(v[5]),unit=norm(v[6])||defaultUnit;
   if(!t){issue(ref,'SKU tanpa target sales');continue}
+  if(!unit){t.errors.add('Pilih satuan FP di aplikasi');continue}
   const k=key(c,who,code);
   if(!code||!(amount>0)||!['QTY','RP'].includes(unit)||sku.has(k)){
    t.errors.add('SKU ganda atau target SKU salah');sku.get(k)?.t.errors.add('SKU ganda');issue(ref,'Periksa SKU dan satuan');continue
@@ -325,7 +335,7 @@ export function simulate(books,p){
   if(r[0]==='Sales')r[7]=null;
   recap.push(r);
  }
- return [
+ const report=[
  {name:'Simulasi',headers:['Peran','Cabang','ID','Principal','Kanal','Omzet neto','Syarat','Skor','Tarif skor','Dasar','Simulasi Rp','SCD terpisah','Skema','SPV','Nama','Divisi'],rows:results,formats:{6:'#,##0',9:'0%',10:'#,##0',11:'#,##0',12:'#,##0'}},
  {name:'Rincian',headers:['Peran','Cabang','ID','Principal','Kanal','Invoice','Retur','Omzet','Target omzet','% omzet','AO','Target AO','% AO','FP','Target FP','% FP','SI','SO','SL','Visit','Plan','% Visit','Poin omzet','Poin AO','Poin FP','Poin SL','Target SCD','Aktual SCD','Sumber target'],rows:detail,formats:{10:'0.00%',13:'0.00%',16:'0.00%',19:'0.00%',22:'0.00%'}},
  {name:'SKU',headers:['Cabang','Sales','Principal','SKU','Satuan','Target','Aktual','Rasio'],rows:focus,formats:{8:'0.00%'}},
@@ -335,6 +345,12 @@ export function simulate(books,p){
  {name:'Selisih',headers:['Cabang','ID','Principal','Kanal','Peran','Ke target omzet','Ke batas AO','Ke batas visit','Ke target FP','Satuan FP','Ke SL 90%','Kelebihan SCD','Status'],rows:gaps,formats:{6:'#,##0.00',9:'#,##0.00',11:'#,##0.00',12:'#,##0.00'}},
  {name:'Catatan',headers:['Keterangan','Isi'],widths:[26,115],rows:[['Periode',p],['Status','Simulasi skema 2027. Bukan persetujuan pembayaran. Periksa Validasi dan kelengkapan sumber.'],...template(p,false).at(-1).rows.slice(-4)]}
  ];
+ if(defaultUnit&&products.some(x=>!norm(x.v[6])))report[7].rows.push(['Satuan FP kosong','Mengikuti pilihan pengguna: '+defaultUnit]);
+ // Excel numeric cells cannot contain NaN or Infinity. Missing inputs stay blank.
+ for(const sheet of report)for(const row of sheet.rows)for(let i=0;i<row.length;i++){
+  if(typeof row[i]==='number'&&!Number.isFinite(row[i]))row[i]=null;
+ }
+ return report;
 }
 
 export function migrate(books,p){

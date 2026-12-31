@@ -1,10 +1,15 @@
-import {branchTemplate} from './branches.mjs';
+import {branchTemplate,locations} from './branches.mjs';
 import {prefill} from './native.mjs';
 import {saveWorkbook,sendWorkbook} from './excel.js';
 import {simulate,template,migrate} from './raw.mjs';
 export function setupRaw(renderTable,download,kpi){
  const $=id=>document.getElementById(id);
  const books=[];
+ const selected=()=>$('templateBranch').value;
+ locations.forEach((city,i)=>{
+  const code='0'+(i+1)+'0';
+  $('templateBranch').add(new Option(code+' · '+city,code));
+ });
  let report,busy=false;
  const period=()=>$('period').value;
  function refresh(){
@@ -14,6 +19,7 @@ export function setupRaw(renderTable,download,kpi){
   $('rawFiles').disabled=busy;
   $('rawList').replaceChildren();
   if(kpi.imports.length){
+   $('calc').textContent='Hitung simulasi';$('unitChoice').hidden=true;
    const has=kind=>kpi.imports.some(x=>x.kind===kind);
    $('rawStatus').textContent=busy?'Membaca file…':!has('actual')?'Tambahkan realisasi.':!has('target')?'Tambahkan target SPV.':kpi.imports.length+' sheet KPI siap dihitung.';
    $('calc').disabled=busy||!has('target')||!has('actual');
@@ -22,6 +28,9 @@ export function setupRaw(renderTable,download,kpi){
   }
   const has=k=>books.some(b=>b.out.some(x=>x.type===k));
   const target=has('Target Sales')||has('Lama');
+  const actual=has('INVOICE')||has('RETUR')||has('AO');
+  $('unitChoice').hidden=!books.some(b=>b.out.some(x=>x.type==='Fokus Produk'&&!String(x.v[6]??'').trim()));
+  if($('unitChoice').hidden)$('unitFP').value='';
   $('draft').hidden=target||!books.some(b=>b.out.some(x=>x.c&&['INVOICE','RETUR','AO'].includes(x.type)));
   $('draft').disabled=busy;
   $('convert').hidden=!has('Lama');
@@ -33,11 +42,14 @@ export function setupRaw(renderTable,download,kpi){
    remove.onclick=()=>{books.splice(index,1);$('rawError').textContent='';refresh()};
    li.append(label,remove);$('rawList').append(li);
   }
-  $('rawStatus').textContent=busy?'Membaca file…':!books.length?'Belum ada file.':!target?'Tambahkan target sales.':!has('INVOICE')?'Tambahkan file omzet atau invoice.':books.length+' file untuk '+period()+'.';
-  $('calc').disabled=busy||!target||!has('INVOICE');
+  const partial=!target||!has('INVOICE');
+  $('rawStatus').textContent=busy?'Membaca file…':!books.length?'Belum ada file.':!target?(actual?'Target belum ada. Rekap realisasi tersedia.':'Tambahkan target sales atau file omzet.'):!has('INVOICE')?'Tambahkan invoice untuk menghitung omzet.':books.length+' file untuk '+period()+'.';
+  $('calc').textContent=busy?'Membaca…':books.length&&partial?'Lihat laporan sementara':'Hitung simulasi';
+  $('calc').disabled=busy||!(target||actual);
   $('rawFiles').disabled=busy;
   $('convert').disabled=busy;
  }
+ $('unitFP').addEventListener('change',refresh);
  $('period').addEventListener('input',refresh);
  $('rawFiles').onchange=async e=>{
   const files=Array.from(e.target.files);e.target.value='';
@@ -68,9 +80,10 @@ export function setupRaw(renderTable,download,kpi){
      if(kpi.imports.length)throw Error(separate);
      $('manual').hidden=true;
      $('import-error').hidden=true;
-     if(books.some(b=>b.demo)||books.length&&book.out.some(x=>x.type==='Target Sales')&&book.out.some(x=>x.type==='INVOICE'))throw Error('Pisahkan file latihan dari data lain.');
-     book.demo=book.out.some(x=>x.type==='Target Sales')&&book.out.some(x=>x.type==='INVOICE');
-     if(books.some(b=>b.seen.includes('Lama'))&&book.seen.includes('Target Sales')||books.some(b=>b.seen.includes('Target Sales'))&&book.seen.includes('Lama'))throw Error('Pilih salah satu versi target.');
+     const demo=/^Contoh_(7_Cabang|Cabang_0[1-7]0|SQL_Atena|GPP)_/i.test(file.name)&&book.out.some(x=>x.type==='INVOICE');
+     if(books.some(b=>b.demo)||books.length&&demo)throw Error('Pisahkan file latihan dari data lain.');
+     book.demo=demo;
+     if(books.some(b=>b.out.some(x=>x.type==='Lama'))&&book.out.some(x=>x.type==='Target Sales')||books.some(b=>b.out.some(x=>x.type==='Target Sales'))&&book.out.some(x=>x.type==='Lama'))throw Error('Pilih salah satu versi target.');
      if(book.seen.includes('Lama')){
       const match=file.name.toUpperCase().match(/(JAN|FEB|MAR|APR|MEI|JUN|JUL|AGU|SEP|OKT|NOV|DES)[ _-]+(20[0-9]{2})/);
       if(match)$('period').value=match[2]+'-'+String('JAN FEB MAR APR MEI JUN JUL AGU SEP OKT NOV DES'.split(' ').indexOf(match[1])+1).padStart(2,'0');
@@ -87,34 +100,49 @@ export function setupRaw(renderTable,download,kpi){
  function save(id,filename,rows){
   $(id).onclick=()=>{
    if(!$('period').reportValidity())return;
-   download($(id),async()=>{try{await saveWorkbook(filename+'_'+period()+'.xlsx',rows())}catch{$('rawError').textContent='Unduhan gagal. Periksa ukuran file.'}});
+   download($(id),async()=>{try{await saveWorkbook((typeof filename==='function'?filename():filename)+'_'+period()+'.xlsx',rows())}catch{$('rawError').textContent='Unduhan gagal. Periksa ukuran file.'}});
   };
  }
- save('rawDemo','Contoh_7_Cabang',()=>branchTemplate(period(),true));
- save('native','Template_7_Cabang',()=>branchTemplate(period()));
+ const suffix=()=>selected()?'Cabang_'+selected():'7_Cabang';
+ save('rawDemo',()=> 'Contoh_'+suffix(),()=>branchTemplate(period(),true,selected()));
+ save('native',()=> 'Template_'+suffix(),()=>branchTemplate(period(),false,selected()));
  save('draft','Draf_Target',()=>prefill(books,period()));
  save('rawBlank','Target_GPP',()=>template(period(),false));
  save('convert','Konversi_GPP',()=>migrate(books,period()));
  $('rawExport').onclick=()=>{
   const snapshot=report, p=period();
+  if(!snapshot)return;
+  $('exportMessage').hidden=false;$('exportMessage').textContent='Menyiapkan Excel…';
   download($('rawExport'),async()=>{
    try{
     const [{default:ExcelJS},{buildReport}]=await Promise.all([import('exceljs/dist/exceljs.min.js'),import('./report.mjs')]);
     await sendWorkbook('Rekap_Insentif_GPP_'+p+'.xlsx',buildReport(new ExcelJS.Workbook(),snapshot,p));
-   }catch(err){$('rawError').textContent='Laporan gagal dibuat. '+err.message;throw err}
+    $('exportMessage').hidden=true;
+   }catch(err){$('exportMessage').textContent='Unduhan gagal. '+err.message}
   });
  };
  $('calc').onclick=()=>{
   if(!$('period').reportValidity())return;
   if(kpi.imports.length)return kpi.runKpi();
-  try{report=simulate(books,period())}
-  catch(err){$('rawError').textContent=err.message;return}
+  $('exportMessage').hidden=true;
+  try{
+   const target=books.some(b=>b.out.some(x=>x.type==='Target Sales'||x.type==='Lama'));
+   const input=books.slice();
+   if(!target){
+    const rows=prefill(books,period())[0].rows;
+    input.push({name:'Draf tanpa target',seen:['Target Sales'],out:rows.map((v,i)=>({type:'Target Sales',v,ref:'Baris '+(i+1)}))});
+   }
+   report=simulate(input,period(),$('unitFP').value);
+   if(!target)report[3].rows.unshift(['Target sales','Belum diunggah. Realisasi sementara tanpa pembayaran.']);
+   if(!report[0].rows.length)report[3].rows.unshift(['Periode dan cabang','Tidak ada target yang cocok untuk '+period()+'. Periksa periode, kode cabang dan ID sales.']);
+  }catch(err){$('rawError').textContent=err.message;$('rawError').scrollIntoView({block:'center'});return}
   $('rawTitle').textContent='Simulasi 2027 · '+period();
-  $('rawWarning').textContent=report[3].rows.length+' catatan validasi. '+($('rawError').textContent?'Ada file yang tidak dimuat. ':'')+'SCD ditampilkan terpisah. Periksa sumber dan asumsi sebelum pembayaran.';
+  const pending=report[0].rows.filter(r=>r[10]==null).length;
+  $('rawWarning').textContent=(!report[0].rows.length?'Periksa periode dan cabang. ':pending?pending+' nominal belum dapat dihitung. ':'')+report[3].rows.length+' catatan validasi. '+($('rawError').textContent?'Ada file yang tidak dimuat. ':'')+'SCD terpisah.';
   $('rawTables').replaceChildren();
   report.slice(0,7).forEach(({name,headers,rows,formats},i)=>{
    const box=document.createElement('details'),title=document.createElement('summary'),host=document.createElement('div');
-   host.id='raw-table-'+i;box.open=i===0;title.textContent=name+' ('+rows.length+')';
+   host.id='raw-table-'+i;box.open=i===0||i===3&&!report[0].rows.length;title.textContent=name+' ('+rows.length+')';
    box.append(title,host);$('rawTables').append(box);
    if(rows.length)renderTable(host.id,headers,rows,Object.keys(formats||{}).filter(k=>formats[k].includes('%')).map(k=>Number(k)-1));
    else host.textContent=i===3?'Tidak ada catatan.':'Tidak ada data.';

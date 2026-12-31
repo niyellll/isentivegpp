@@ -59,3 +59,28 @@ test('all seven locations include the November source groups and six data types'
  assert.equal(new Set(r[0].rows.map(x=>x[1])).size,7);
  assert.equal(branchTemplate(p,false).filter(s=>s.type).some(s=>s.rows.length),false);
 });
+
+test('single branch exports remain readable with missing supervisor metrics and omitted unit column',async()=>{
+ const p='2027-01';
+ const sheets=branchTemplate(p,true,'040');
+ const fp=sheets.find(s=>s.name==='Fokus Produk');
+ fp.headers=fp.headers.slice(0,-1);
+ fp.rows=fp.rows.map(r=>r.slice(0,-1));
+ const bosses=sheets.find(s=>s.name==='Target SPV');
+ bosses.rows=bosses.rows.map(r=>r.slice(0,5));
+ const b=parseBook('local.xlsx',sheets.map(s=>[s.name,[s.headers,...s.rows]]));
+ const partial=simulate([b],p);
+ assert.ok(partial[0].rows.length);
+ assert.ok(partial[0].rows.every(r=>r[1]==='040'&&r[10]===null));
+ const r=simulate([b],p,'QTY');
+ assert.ok(r[0].rows.some(x=>x[10]>0));
+ assert.ok(r[0].rows.filter(x=>x[0]==='SPV').every(x=>x[10]===null));
+ const w=buildReport(new Excel.Workbook(),r,p);
+ w.eachSheet(s=>s.eachRow(row=>row.eachCell(c=>{
+  if(typeof c.value==='number')assert.ok(Number.isFinite(c.value));
+ })));
+ const read=new Excel.Workbook();
+ await read.xlsx.load(await w.xlsx.writeBuffer());
+ assert.ok(read.getWorksheet('LAMONGAN JAN'));
+ assert.equal(read.getWorksheet('KENJERAN JAN'),undefined);
+});
