@@ -1,4 +1,5 @@
-import {nativeWorkbook,prefill} from './native.mjs';
+import {branchTemplate} from './branches.mjs';
+import {prefill} from './native.mjs';
 import {saveWorkbook,sendWorkbook} from './excel.js';
 import {simulate,template,migrate} from './raw.mjs';
 export function setupRaw(renderTable,download,kpi){
@@ -89,8 +90,8 @@ export function setupRaw(renderTable,download,kpi){
    download($(id),async()=>{try{await saveWorkbook(filename+'_'+period()+'.xlsx',rows())}catch{$('rawError').textContent='Unduhan gagal. Periksa ukuran file.'}});
   };
  }
- save('rawDemo','Contoh_SQL_Atena',()=>nativeWorkbook(period(),true));
- save('native','Template_SQL_Atena',()=>nativeWorkbook(period()));
+ save('rawDemo','Contoh_7_Cabang',()=>branchTemplate(period(),true));
+ save('native','Template_7_Cabang',()=>branchTemplate(period()));
  save('draft','Draf_Target',()=>prefill(books,period()));
  save('rawBlank','Target_GPP',()=>template(period(),false));
  save('convert','Konversi_GPP',()=>migrate(books,period()));

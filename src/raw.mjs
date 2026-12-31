@@ -69,7 +69,7 @@ export function parseBook(name,sheets){
  const out=[], seen=[], fileBranch=name.match(/(?:^|\D)(0[1-7]0)(?!\d)/)?.[1];
  for(const [sheet,rows] of sheets){
   const title=norm(sheet);
-  if(['PANDUAN','OMSET (EDIT)','CEK TARGET'].includes(title))continue;
+  if(['DAFTAR CABANG','PANDUAN','OMSET (EDIT)','CEK TARGET'].includes(title))continue;
   const pos=rows.slice(0,20).findIndex(r=>r?.some(x=>['PERIODE','CABANG SUMBER','SALES ID','SALESID','KODE_SALES','SLSID','SLS','KD. SALESMAN'].includes(norm(x))));
   if(pos<0){
    if(Object.hasOwn(exampleHeaders,title)||title==='OMSET')throw Error(sheet+' • judul sumber tidak dikenali');

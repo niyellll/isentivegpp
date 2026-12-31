@@ -45,3 +45,17 @@ test('automatic minimum gaps and withheld simulation',()=>{
  assert.deepEqual(result[6].rows[0].slice(5,9),[0,8,4,20]);
  assert.equal(result[0].rows[0][10],0);
 });
+
+import {branchTemplate} from '../src/branches.mjs';
+test('all seven locations include the November source groups and six data types',()=>{
+ const p='2027-01';
+ const sheets=branchTemplate(p,true);
+ const b=parseBook('demo.xlsx',sheets.map(s=>[s.name,[s.headers,...s.rows]]));
+ for(const t of ['INVOICE','RETUR','AO','FP','SL','VISIT'])assert.equal(b.seen.filter(x=>x===t).length,26);
+ const r=simulate([b],p);
+ assert.deepEqual(r[3].rows,[]);
+ assert.equal(r[0].rows.length,78);
+ assert.equal(r[2].rows.length,104);
+ assert.equal(new Set(r[0].rows.map(x=>x[1])).size,7);
+ assert.equal(branchTemplate(p,false).filter(s=>s.type).some(s=>s.rows.length),false);
+});
