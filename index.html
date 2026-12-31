@@ -17,54 +17,21 @@
       <a href="#dashboard" aria-current="location">Dashboard</a>
       <a href="#impor">Impor Excel</a>
       <a href="#laporan">Laporan</a>
-      <a href="#skema">Skema</a>
     </div>
   </nav>
 </div>
 <main class="shell">
   <section class="intro" id="dashboard">
-    <div><h1>Perhitungan insentif</h1><p>Pilih periode, unggah Excel, lalu hitung simulasi.</p></div>
+    <div><h1>Perhitungan insentif</h1></div>
     <label class="period">Periode laporan<input id="period" type="month" value="2027-01" required></label>
   </section>
-  <aside class="notice"><strong>Mode simulasi.</strong> Perhitungan perlu diverifikasi dengan skema resmi GPP sebelum pembayaran.</aside>
-  <div id="impor" class="downloads modes"><button id="rawTab" class="primary" aria-pressed="true">Data mentah · 2027</button><button id="oldTab" aria-pressed="false">Template KPI lama</button></div>
-  <section id="raw">
-    <div class="layout">
-      <section class="card">
-        <h2>1. Pilih target dan data mentah</h2>
-        <p>Pilih file asli SQL dan Atena untuk bulan yang sama. Jika target belum tersedia, buat draf dari data yang masuk.</p>
-        <label class="picker"><input id="rawFiles" type="file" multiple accept=".xls,.xlsx" aria-label="Unggah data mentah"><span>Pilih file Excel</span><strong id="loadText">.xls atau .xlsx</strong></label>
-        <div class="downloads">Template 2027 <button id="rawDemo">Contoh SQL + Atena</button><button id="native">Format mentah</button><button id="rawBlank">Target kosong</button></div>
-        <p id="rawError" role="alert" class="error"></p>
-        <details><summary>File apa saja yang diperlukan?</summary><p>Mulai dengan template target dan ekspor invoice, retur, AO, FP, SL serta visit. Gunakan kode cabang pada nama ekspor, misalnya 040. Pilih versi gabungan atau file terpisah untuk setiap sumber. Ekstrak arsip terlebih dahulu.</p><p>Untuk memindahkan target lama, pilih TARGET LENGKAP, unduh hasil konversi, lalu lengkapi dan unggah sebagai pengganti file lama.</p></details>
-      </section>
-      <section class="card">
-        <h2>2. Periksa data</h2>
-        <p id="rawStatus" role="status"></p>
-        <ul class="sources" id="rawList"></ul>
-        <button id="draft" hidden>Buat target dari data mentah</button>
-        <button id="convert" hidden>Unduh konversi target lama</button>
-        <button id="calc" class="primary" disabled>Hitung simulasi</button>
-      </section>
-    </div>
-    <section class="card results" id="rawReport" hidden>
-      <div class="results-head"><h2 id="rawTitle"></h2><button id="rawExport">Unduh laporan Excel</button></div>
-      <p class="notice" id="rawWarning"></p>
-      <div id="rawTables"></div>
-    </section>
-    <details class="card" id="rawRules"><summary>Aturan dan batas simulasi 2027</summary>
-    <p>Omzet neto memakai delivery invoice dikurangi retur menurut print. Untuk Atena diasumsikan Tgl. Terkirim dan Tgl. Nota. File tanpa tanggal mengikuti periode yang dipilih. Pastikan sumber lengkap.</p>
-    <p>Syarat omzet 100%, AO GT 80% atau MT 95%, serta visit 80% jika wajib. Poin proporsional dibatasi bobot, FP memakai total aktual terhadap target, SL mendapat poin mulai 90%. Skor dibulatkan ke bawah. Skor 75–85 mendapat 50%, 86–99 mendapat 75%, dan 100 mendapat 100%.</p>
-    <p>Asumsi simulasi meliputi pembulatan, penjumlahan AO tim, rasio SL dan visit gabungan, SCD terpisah bila aktual ≤ target. Skema khusus, pelunasan dan persetujuan manual belum diterapkan. Hasil sebelum Januari 2027 adalah uji skema baru.</p></details>
-  </section>
-  <section id="old" hidden>
-  <div class="layout">
+  <div id="impor" class="layout">
     <section class="card">
       <h2>1. Pilih file Excel</h2>
-      <p>Semua sheet dalam template GPP dibaca otomatis.</p>
-      <label class="picker"><input id="file" type="file" accept=".xlsx" aria-label="Pilih file Excel"><span>Pilih file .xlsx</span><strong id="filename">Belum ada file dipilih</strong></label>
-      <p id="import-error" class="error" role="alert" hidden></p>
-      <div class="downloads">Unduh template <button type="button" id="example">Dengan contoh</button><button type="button" id="template">Kosong</button></div>
+      <label class="picker"><input id="rawFiles" type="file" multiple accept=".xls,.xlsx" aria-label="Pilih file Excel"><span>Pilih file Excel</span><strong id="loadText">.xls atau .xlsx</strong></label>
+      <div class="downloads">Unduh template <button id="rawDemo">Contoh</button><button id="native">SQL + Atena</button><button id="rawBlank">Target</button></div>
+      <p id="rawError" role="alert" class="error"></p>
+      <p id="import-error" role="alert" class="error" hidden></p>
       <details id="manual" hidden>
         <summary>Atur sheet dan kolom manual</summary>
         <form id="mapping" hidden>
@@ -77,18 +44,23 @@
     </section>
     <section class="card">
       <h2>2. Periksa data</h2>
-      <p id="ready" role="status"></p>
-      <ul id="sources" class="sources"></ul>
-      <button type="button" class="primary" id="run" disabled>Hitung simulasi</button>
+      <p id="rawStatus" role="status"></p>
+      <ul class="sources" id="rawList"></ul>
+      <ul id="sources" class="sources" hidden></ul>
+      <button id="draft" hidden>Buat target dari data mentah</button>
+      <button id="convert" hidden>Unduh konversi target lama</button>
+      <button id="calc" class="primary" disabled>Hitung simulasi</button>
     </section>
   </div>
-  <section id="oldReport" aria-label="Laporan">
-    <div class="card results" id="report-empty">
-      <h2>Laporan insentif</h2>
-      <p>Hasil dan unduhan Excel tersedia setelah simulasi dihitung.</p>
-    </div>
+  <section id="laporan" aria-label="Laporan">
+    <div class="card results" id="report-empty"><h2>Laporan insentif</h2><p>Belum ada hasil.</p></div>
+    <section class="card results" id="rawReport" hidden>
+      <div class="results-head"><h2 id="rawTitle"></h2><button id="rawExport">Unduh laporan Excel</button></div>
+      <p class="notice" id="rawWarning"></p>
+      <div id="rawTables"></div>
+    </section>
     <div class="card results" id="results" hidden>
-    <div class="results-head"><div><h2>Hasil simulasi</h2><p id="report-status" role="status"></p></div><button id="export" type="button">Unduh laporan Excel</button></div>
+    <div class="results-head"><div><h2>Simulasi KPI</h2><p id="report-status" role="status"></p></div><button id="export" type="button">Unduh laporan Excel</button></div>
     <div class="stats" id="stats"></div>
     <h3>Pencapaian KPI</h3>
     <p class="hint">Realisasi ÷ target × 100%. Tanda — pada nilai berarti data belum tersedia. Hanya indikator yang dimuat yang ditampilkan.</p>
@@ -101,8 +73,7 @@
     <div id="issues"></div>
     </div>
   </section>
-  <details class="card" id="oldRules"><summary>Skema simulasi</summary><p>Pencapaian = (realisasi SQL + Atena) ÷ target SPV. Program memilih ambang tertinggi yang terpenuhi untuk setiap indikator. Insentif simulasi = dasar insentif × bobot × pengali, dibulatkan ke rupiah per indikator. Hasil di bawah ambang terendah bernilai nol.</p><p>Rumus ini masih perlu dicocokkan dengan workbook resmi GPP sebelum digunakan untuk pembayaran. Isi rasio sebagai angka desimal atau persen Excel, misalnya 0,8 atau 80%.</p></details>
-</section></main>
+</main>
 <script type="module" src="/src/app.js"></script>
 </body>
 </html>

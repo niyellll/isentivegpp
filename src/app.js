@@ -1,6 +1,6 @@
 import './style.css';
 import { fields, labels, aliases, calculate } from './engine.mjs';
-import { cellValue, readWorkbook, saveWorkbook, downloadTemplate } from './excel.js';
+import { cellValue, readWorkbook, saveWorkbook } from './excel.js';
 
 const $ = id => document.getElementById(id);
 const format = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
@@ -10,7 +10,8 @@ const normalized = value => String(value ?? '').toLowerCase().trim().replace(/[\
 const imports = [];
 let opened;
 let report;
-let loadVersion = 0;
+let currentFile;
+let refreshPanel;
 
 function notify(error) {
   $('import-error').hidden = !error;
@@ -102,44 +103,27 @@ function importTemplate(workbook, file) {
   return true;
 }
 
-$('file').addEventListener('change', async () => {
-  const version = ++loadVersion;
-  opened = undefined;
-  $('mapping').hidden = true;
-  $('manual').open = false;
-  $('manual').hidden = true;
-  const file = $('file').files[0];
-  notify();
-  $('filename').textContent = file ? 'Membaca file…' : 'Belum ada file dipilih';
-  if (!file) return;
-  try {
-    const workbook = await readWorkbook(file);
-    if (version !== loadVersion) return;
-    if (!workbook.worksheets.length) throw new Error('Workbook tidak memiliki sheet.');
-    opened = workbook;
-    $('sheet').replaceChildren(...opened.worksheets.map(sheet => new Option(sheet.name, sheet.id)));
-    $('header-row').value = 1;
-    showColumns();
-    $('mapping').hidden = false;
-    $('filename').textContent = file.name;
-    $('manual').hidden = false;
-    if (!importTemplate(workbook, file)) {
-      notify('Template kosong atau format berbeda. Pilih sheet berisi data dan periksa kolomnya.');
-      $('manual').open = true;
-    }
-  } catch {
-    if (version !== loadVersion) return;
-    $('filename').textContent = file.name;
-    notify('Workbook tidak dapat dibaca. Gunakan file .xlsx yang bisa dibuka tanpa kata sandi.');
-  }
-});
+async function importKpi(file) {
+  const workbook = await readWorkbook(file);
+  if (!workbook.worksheets.length) throw Error('File kosong.');
+  opened = workbook;
+  currentFile = file;
+  $('sheet').replaceChildren(...opened.worksheets.map(sheet => new Option(sheet.name, sheet.id)));
+  $('header-row').value = 1;
+  showColumns();
+  $('mapping').hidden = false;
+  const auto = importTemplate(workbook, file);
+  $('manual').hidden = auto;
+  $('manual').open = !auto;
+  if (!auto) notify('Periksa kolom sebelum menambahkan data.');
+}
 
 for (const id of ['kind', 'sheet', 'header-row']) $(id).addEventListener(id === 'header-row' ? 'input' : 'change', showColumns);
 
 $('mapping').addEventListener('submit', event => {
   event.preventDefault();
   const [kind, source] = selectedKind();
-  const workbook = $('file').files[0];
+  const workbook = currentFile;
   const sheet = opened?.getWorksheet(Number($('sheet').value));
   const header = $('header-row').valueAsNumber;
   if (!sheet || !Number.isInteger(header) || header < 1 || header >= sheet.rowCount) {
@@ -197,20 +181,14 @@ function renderSources() {
     row.append(caption, remove);
     list.append(row);
   });
-  const has = kind => imports.some(item => item.kind === kind);
-  $('run').disabled = !has('actual') || !has('target');
-  $('ready').textContent = !imports.length ? 'Data akan muncul setelah file dipilih.'
-    : !has('actual') ? 'Tambahkan realisasi SQL atau Atena.'
-    : !has('target') ? 'Tambahkan target SPV.'
-    : !has('rules') ? 'KPI siap dihitung. Tambahkan bobot untuk nominal insentif.'
-    : imports.length + ' sheet siap dihitung untuk ' + $('period').value + '.';
-  if (!imports.length && opened) {
-    $('file').value = '';
-    $('filename').textContent = 'Belum ada file dipilih';
+  list.hidden = imports.length === 0;
+  if (!imports.length) {
     $('manual').hidden = true;
     opened = undefined;
+    currentFile = undefined;
     notify();
   }
+  refreshPanel?.();
 }
 
 const kpiHeaders = ['Cabang', 'PT', 'ID SPV', 'ID Sales', 'Kanal', 'Indikator', 'Target', 'Realisasi', 'Pencapaian (%)'];
@@ -250,8 +228,8 @@ function renderTable(id, headers, rows, percentColumns = []) {
   if (rows.length > 100) host.append(Object.assign(document.createElement('p'), { textContent: 'Menampilkan 100 dari ' + format.format(rows.length) + ' baris. Excel memuat semua baris.' }));
 }
 
-$('period').addEventListener('input', renderSources);
-$('run').addEventListener('click', () => {
+$('period').addEventListener('input', invalidate);
+function runKpi(){
   if (!$('period').reportValidity()) return;
   report = calculate(imports, $('period').value);
   const { detail, summary, issues } = report;
@@ -274,8 +252,8 @@ $('run').addEventListener('click', () => {
   renderTable('issues', issueHeaders, issues.map(issueRow));
   if (location.hash !== '#laporan') history.pushState(null, '', '#laporan');
   updateNavigation();
-  $('oldReport').scrollIntoView({ block: 'start' });
-});
+  $('laporan').scrollIntoView({ block: 'start' });
+}
 
 async function download(button, action) {
   button.disabled = true;
@@ -290,10 +268,6 @@ async function download(button, action) {
   }
 }
 
-$("example").addEventListener("click", () => {
-  if ($("period").reportValidity()) download($("example"), () => downloadTemplate($("period").value));
-});
-$('template').addEventListener('click', () => download($('template'), downloadTemplate));
 $('export').addEventListener('click', () => {
   if (!report) return;
   const period = $('period').value;
@@ -326,12 +300,10 @@ function updateNavigation() {
     if (link.hash === current) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
   }
-  if (current === '#skema' || current.endsWith('Rules')) $($('old').hidden ? 'rawRules' : 'oldRules').open = true;
 }
 
 window.addEventListener('hashchange', updateNavigation);
-document.querySelector('.nav-inner a:last-child').addEventListener('click', () => { $($('old').hidden ? 'rawRules' : 'oldRules').open = true; });
 import { setupRaw } from './panel.js';
-setupRaw(renderTable, download);
+refreshPanel = setupRaw(renderTable, download, { imports, importKpi, runKpi, invalidate });
 updateNavigation();
 renderSources();

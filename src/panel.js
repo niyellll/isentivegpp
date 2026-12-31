@@ -1,25 +1,24 @@
 import {nativeWorkbook,prefill} from './native.mjs';
 import {saveWorkbook,sendWorkbook} from './excel.js';
 import {simulate,template,migrate} from './raw.mjs';
-export function setupRaw(renderTable,download){
+export function setupRaw(renderTable,download,kpi){
  const $=id=>document.getElementById(id);
  const books=[];
  let report,busy=false;
  const period=()=>$('period').value;
- function mode(raw){
-  $('raw').hidden=!raw;$('old').hidden=raw;
-  for(const id of ['rawTab','oldTab']){
-   const active=raw===(id==='rawTab');
-   $(id).classList.toggle('primary',active);$(id).setAttribute('aria-pressed',active);
-  }
-  document.querySelector('a[href$="Report"],a[href="#laporan"]').hash=raw?'rawReport':'oldReport';
-  document.querySelector('a[href$="Rules"],a[href="#skema"]').hash=raw?'rawRules':'oldRules';
- }
- $('rawTab').onclick=()=>mode(true);
- $('oldTab').onclick=()=>mode(false);
- mode(true);
  function refresh(){
   report=null;$('rawReport').hidden=true;
+  kpi.invalidate();
+  $('rawList').hidden=!books.length;
+  $('rawFiles').disabled=busy;
+  $('rawList').replaceChildren();
+  if(kpi.imports.length){
+   const has=kind=>kpi.imports.some(x=>x.kind===kind);
+   $('rawStatus').textContent=busy?'Membaca file…':!has('actual')?'Tambahkan realisasi.':!has('target')?'Tambahkan target SPV.':kpi.imports.length+' sheet KPI siap dihitung.';
+   $('calc').disabled=busy||!has('target')||!has('actual');
+   $('draft').hidden=true;$('convert').hidden=true;
+   return;
+  }
   const has=k=>books.some(b=>b.out.some(x=>x.type===k));
   const target=has('Target Sales')||has('Lama');
   $('draft').hidden=target||!books.some(b=>b.out.some(x=>x.c&&['INVOICE','RETUR','AO'].includes(x.type)));
@@ -33,7 +32,7 @@ export function setupRaw(renderTable,download){
    remove.onclick=()=>{books.splice(index,1);$('rawError').textContent='';refresh()};
    li.append(label,remove);$('rawList').append(li);
   }
-  $('rawStatus').textContent=busy?'Membaca file…':!books.length?'Belum ada file. Untuk latihan, pilih file contoh saja.':!target?'Tambahkan target sales.':!has('INVOICE')?'Tambahkan file omzet atau invoice.':books.length+' file untuk '+period()+'. Periksa kelengkapan sebelum menghitung.';
+  $('rawStatus').textContent=busy?'Membaca file…':!books.length?'Belum ada file.':!target?'Tambahkan target sales.':!has('INVOICE')?'Tambahkan file omzet atau invoice.':books.length+' file untuk '+period()+'.';
   $('calc').disabled=busy||!target||!has('INVOICE');
   $('rawFiles').disabled=busy;
   $('convert').disabled=busy;
@@ -42,6 +41,8 @@ export function setupRaw(renderTable,download){
  $('rawFiles').onchange=async e=>{
   const files=Array.from(e.target.files);e.target.value='';
   busy=true;refresh();
+  $('manual').hidden=true;
+  $('import-error').hidden=true;
   const errors=[];
   try{
    const {decode}=await import('./read.mjs');
@@ -49,7 +50,23 @@ export function setupRaw(renderTable,download){
     $('loadText').textContent=file.name;
     try{
      if(books.some(b=>b.name.toLowerCase()===file.name.toLowerCase()))throw Error('File sudah dimuat.');
-     const book=decode(file.name,await file.arrayBuffer());
+     const separate='Unggah transaksi dan rekap KPI secara terpisah agar tidak dihitung dua kali.';
+     let book;
+     try{book=decode(file.name,await file.arrayBuffer())}
+     catch(err){
+      if(!/\.xlsx$/i.test(file.name)||!err.message.startsWith('Format tidak dikenali'))throw err;
+      if(books.length)throw Error(separate);
+      await kpi.importKpi(file);
+      continue;
+     }
+     if(book.kpi){
+      if(books.length)throw Error(separate);
+      await kpi.importKpi(file);
+      continue;
+     }
+     if(kpi.imports.length)throw Error(separate);
+     $('manual').hidden=true;
+     $('import-error').hidden=true;
      if(books.some(b=>b.demo)||books.length&&book.out.some(x=>x.type==='Target Sales')&&book.out.some(x=>x.type==='INVOICE'))throw Error('Pisahkan file latihan dari data lain.');
      book.demo=book.out.some(x=>x.type==='Target Sales')&&book.out.some(x=>x.type==='INVOICE');
      if(books.some(b=>b.seen.includes('Lama'))&&book.seen.includes('Target Sales')||books.some(b=>b.seen.includes('Target Sales'))&&book.seen.includes('Lama'))throw Error('Pilih salah satu versi target.');
@@ -88,6 +105,7 @@ export function setupRaw(renderTable,download){
  };
  $('calc').onclick=()=>{
   if(!$('period').reportValidity())return;
+  if(kpi.imports.length)return kpi.runKpi();
   try{report=simulate(books,period())}
   catch(err){$('rawError').textContent=err.message;return}
   $('rawTitle').textContent='Simulasi 2027 · '+period();
@@ -100,7 +118,9 @@ export function setupRaw(renderTable,download){
    if(rows.length)renderTable(host.id,headers,rows,Object.keys(formats||{}).filter(k=>formats[k].includes('%')).map(k=>Number(k)-1));
    else host.textContent=i===3?'Tidak ada catatan.':'Tidak ada data.';
   });
-  $('rawReport').hidden=false;$('rawReport').scrollIntoView({block:'start'});
+  $('report-empty').hidden=true;
+  $('rawReport').hidden=false;location.hash='laporan';$('laporan').scrollIntoView({block:'start'});
  };
  refresh();
+ return refresh;
 }
