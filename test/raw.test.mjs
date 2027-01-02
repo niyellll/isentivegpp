@@ -84,3 +84,22 @@ test('INACO source suffix only mapped within principal',()=>{
  b.out.find(x=>x.type==='INVOICE').pr='OTHER';
  assert.equal(run(b)[0][5],-10000000);
 });
+
+test('missing FP earns zero points without blocking sales or SPV or reallocating weights',()=>{
+ const b=demo();
+ b.out=b.out.filter(x=>!['Fokus Produk','FP'].includes(x.type));
+ const r=simulate([b],p);
+ assert.deepEqual(r[3].rows,[]);
+ assert.deepEqual(r[1].rows.map(d=>d[24]),[0,0,0,0]);
+ assert.deepEqual(r[0].rows.map(x=>x[7]),[87,79,87,89]);
+ assert.equal(r[0].rows[0][10],450000);
+});
+test('incomplete FP or missing actual source still holds affected sales',()=>{
+ const b=demo();
+ const fp=b.out.find(x=>x.type==='Fokus Produk');
+ fp.v[5]=null;
+ assert.equal(run(b)[0][10],null);
+ const a=demo();
+ a.out=a.out.filter(x=>x.type!=='FP');
+ assert.equal(run(a)[0][10],null);
+});

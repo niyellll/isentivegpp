@@ -68,7 +68,7 @@ export function setupRaw(renderTable,download,kpi){
   const target=has('Target Sales')||has('Lama');
   const soft=has('Soft Heaven')||books.some(b=>b.out.some(x=>isSoft(x.pr)||isSoft(x.div)));
   const actual=soft||has('INVOICE')||has('RETUR')||has('AO');
-  $('unitChoice').hidden=!books.some(b=>b.out.some(x=>x.type==='Fokus Produk'&&!String(x.v[6]??'').trim()));
+  $('unitChoice').hidden=!books.some(b=>b.out.some(x=>x.type==='Fokus Produk'&&(x.v[4]||x.v[5])&&!String(x.v[6]??'').trim()));
   if($('unitChoice').hidden)$('unitFP').value='';
   $('draft').hidden=target||!books.some(b=>b.out.some(x=>x.c&&['INVOICE','RETUR','AO'].includes(x.type)));
   $('draft').disabled=busy;

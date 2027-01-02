@@ -67,7 +67,7 @@ export function template(p,demo){
  ['Target Sales','Satu baris per bulan YYYY-MM, cabang, sales dan principal. Gunakan kode teks. Kanal GT, MT atau KOSMETIK.'],
  ['Divisi','Samakan dengan nama divisi pada ekspor.'],
  ['Visit SQL','YA jika absensi wajib SQL, selain itu TIDAK. Untuk Kosmetik isi ambang AO dalam angka, misalnya 80.'],
- ['Fokus Produk','Satu baris per SKU. Pilih RP untuk nilai atau QTY untuk kuantitas. Samakan satuan per principal dan tim.'],
+ ['Fokus Produk','Tanpa FP, kosongkan SKU dan target. Poin FP nol. Jika ada FP, isi per SKU dengan satuan RP atau QTY.'],
  ['Target SPV','Satu baris per SPV, kanal dan principal. Skema SUBSIDI atau NON SUBSIDI. Isi SCD dalam satuan yang sama.'],
  ['File asli','Gunakan ekspor per cabang dengan kode 010–070 pada nama file. Jangan gabungkan file gabungan dan detail yang sama.'],
  ['Periode','Invoice memakai delivery, retur memakai print. Atena memakai Tgl. Terkirim dan Tgl. Nota sebagai asumsi simulasi.'],
@@ -211,7 +211,7 @@ export function simulate(books,p,defaultUnit=''){
   if(!t){
    const choices=(sales.get(key(c,who))||[]).filter(q=>!q.soft);
    if((sales.get(key(c,who))||[]).length===1&&choices.length===1&&(!norm(v[3])||norm(v[3])===choices[0].name))t=choices[0];
-   else if(choices.length){issue(ref,'Periksa SKU '+norm(v[4])+' dan isi principal sesuai produk, bukan nama sales');continue}
+   else if(choices.length){for(const q of choices)q.errors.add('Konfirmasi principal FP');issue(ref,'Periksa SKU '+norm(v[4])+' dan isi principal sesuai produk, bukan nama sales');continue}
   }
   if(!t){issue(ref,'SKU tanpa target sales');continue}
   if(!unit)t.errors.add('Pilih satuan FP di aplikasi');
@@ -345,14 +345,14 @@ export function simulate(books,p,defaultUnit=''){
   if(!isSales&&!['SUBSIDI','NON SUBSIDI'].includes(role))errors.add('Skema SPV belum diisi');
   if(!['YA','TIDAK'].includes(t.visit))errors.add(t.direct===0?'Visit 0% • konfirmasi wajib atau tidak':'Konfirmasi Visit SQL');
   if(!t.docs||!t.aoRows)errors.add('Invoice atau AO belum cocok');
-  if((!t.goal||t.units.size!==1)&&!errors.has('Pilih satuan FP di aplikasi'))errors.add('Periksa target dan satuan FP');
+  if(t.goal>0&&t.units.size!==1)errors.add('Periksa target dan satuan FP');
   if(ch==='MT'&&sl===null)errors.add('SL belum tersedia');
   if(t.visit==='YA'&&v===null)errors.add('Visit belum tersedia');
   const threshold=ch==='GT'?.8:ch==='MT'?.95:t.cos/100;
   if(!(threshold>0&&threshold<=1))errors.add('Ambang AO belum jelas');
   if(isSales){
    const set=coverage.get(c);
-   for(const x of ['INVOICE','RETUR','FP','AO'])if(!set?.has(x)&&!(c==='070'&&coverage.get('010')?.has(x)))errors.add('Cek sumber '+x);
+   for(const x of ['INVOICE','RETUR','AO',...(t.goal>0?['FP']:[])])if(!set?.has(x)&&!(c==='070'&&coverage.get('010')?.has(x)))errors.add('Cek sumber '+x);
   }
   const gates=[o<1?'Omzet':'',a<threshold?'AO':'',t.visit==='YA'&&v<.8?'Visit':''].filter(Boolean);
   const w=['GT','MT','KOSMETIK'].includes(ch)?weights(ch,role):[0,0,0,0];
@@ -429,6 +429,7 @@ export function simulate(books,p,defaultUnit=''){
  {name:'Catatan',headers:['Keterangan','Isi'],widths:[26,115],rows:[['Periode',p],['Status','Simulasi skema 2027. Bukan persetujuan pembayaran. Periksa Validasi dan kelengkapan sumber.'],...template(p,false).at(-1).rows.slice(-4)]}
  ];
  if(unmatched.length)report[3].unmatched={name:'Di luar target',headers:['Lokasi pertama','Cabang / ID / Divisi','Baris'],widths:[70,55,14],rows:unmatched};
+ if([...targets.values()].some(t=>!t.soft&&!t.goal))report[7].rows.push(['Tanpa target FP','FP bernilai 0 poin tanpa mengubah bobot indikator lain. Target FP yang tidak lengkap tetap perlu diperiksa.']);
  if(special.length)report.push(softReport(special,issue));
  if([...targets.values()].some(t=>t.direct>0))report[7].rows.push(['Visit SQL','Persentase positif di Target Sales dipakai langsung untuk sales. Nilai 0% memerlukan konfirmasi kewajiban visit.']);
  if([...targets.values()].some(t=>t.div==='INACO'))report[7].rows.push(['INACO','INACO - GPP dipadankan dengan INACO untuk NIRAMAS UTAMA pada cabang dan ID yang sama.']);
