@@ -1,3 +1,4 @@
+import {addDivisionList} from './divisions.mjs';
 import { indicators } from './engine.mjs';
 import { fields } from './engine.mjs';
 
@@ -31,6 +32,7 @@ export async function saveWorkbook(filename, sheets) {
     sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
     for (const [column, format] of Object.entries(formats)) sheet.getColumn(Number(column)).numFmt = format;
   }
+  addDivisionList(workbook,sheets);
   return sendWorkbook(filename, workbook);
 }
 

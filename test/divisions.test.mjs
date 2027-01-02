@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import Excel from 'exceljs';
+import {branchTemplate} from '../src/branches.mjs';
+import {addDivisionList} from '../src/divisions.mjs';
+test('Excel list survives a round trip and includes new divisions and existing choices',async()=>{
+ const sheets=branchTemplate('2026-11',true,['060']);
+ const book=new Excel.Workbook(),target=book.addWorksheet('Target Sales');
+ const sales=sheets.find(s=>s.name==='Target Sales');
+ target.addRows([sales.headers,...sales.rows]);
+ sheets.push({headers:['divisi'],rows:[['  Uji Baru  '],['UJI BARU']]});
+ addDivisionList(book,sheets);
+ const read=new Excel.Workbook();
+ await read.xlsx.load(await book.xlsx.writeBuffer());
+ const sheet=read.getWorksheet('Target Sales');
+ for(const cell of ['H2','H5000'])assert.deepEqual(sheet.getCell(cell).dataValidation.formulae,['DaftarDivisi']);
+ assert.equal(sheet.getCell('H2').value,sales.rows[0][7]);
+ assert.equal(sheet.getCell('G2').dataValidation,undefined);
+ const labels=read.getWorksheet('Daftar Divisi').getColumn(1).values;
+ assert.equal(labels.filter(v=>v==='UJI BARU').length,1);
+ assert.ok(labels.includes('INACO - GPP')&&labels.includes('SOFT HEAVEN'));
+ assert.equal(read.definedNames.getRanges('DaftarDivisi').ranges.length,1);
+});

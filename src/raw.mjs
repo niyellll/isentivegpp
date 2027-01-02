@@ -65,7 +65,7 @@ export function template(p,demo){
  sheets.push({name:'Panduan',headers:['Bagian','Cara menggunakan'],widths:[25,114],rows:[
  ['Mulai',demo?'File latihan fiktif. Pilih file ini saja, lalu hitung. Jangan gabungkan dengan transaksi asli.':'Isi target, lalu pilih file ini bersama ekspor SQL dan Atena untuk bulan yang sama.'],
  ['Target Sales','Satu baris per bulan YYYY-MM, cabang, sales dan principal. Gunakan kode teks. Kanal GT, MT atau KOSMETIK.'],
- ['Divisi','Samakan dengan nama divisi pada ekspor.'],
+ ['Divisi','Pilih dari dropdown di Target Sales. Tambah nama baru di Daftar Divisi sesuai ekspor.'],
  ['Visit SQL','YA jika absensi wajib SQL, selain itu TIDAK. Untuk Kosmetik isi ambang AO dalam angka, misalnya 80.'],
  ['Fokus Produk','Tanpa FP, kosongkan SKU dan target. Poin FP nol. Jika ada FP, isi per SKU dengan satuan RP atau QTY.'],
  ['Target SPV','Satu baris per SPV, kanal dan principal. Skema SUBSIDI atau NON SUBSIDI. Isi SCD dalam satuan yang sama.'],
@@ -81,7 +81,7 @@ export function parseBook(name,sheets){
  const out=[], seen=[], fileBranch=name.match(/(?:^|\D)(0[1-7]0)(?!\d)/)?.[1];
  for(const [sheet,rows] of sheets){
   const title=norm(sheet);
-  if(['DAFTAR CABANG','PANDUAN','OMSET (EDIT)','CEK TARGET'].includes(title))continue;
+  if(['DAFTAR CABANG','DAFTAR DIVISI','PANDUAN','OMSET (EDIT)','CEK TARGET'].includes(title))continue;
   const pos=rows.slice(0,20).findIndex(r=>r?.some(x=>['CABANG','PERIODE','CABANG SUMBER','SALES ID','SALESID','KODE_SALES','SLSID','SLS','KD. SALESMAN'].includes(norm(x))));
   if(pos<0){
    if(rows.some(row=>row?.some(x=>norm(x)))&&(Object.hasOwn(exampleHeaders,title)||title==='OMSET'))throw Error(sheet+' • judul sumber tidak dikenali');
