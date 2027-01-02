@@ -10,13 +10,21 @@ const places={KENJERAN:"010","KENJERAN + BUNTARAN":"010",BUNTARAN:'070',SURABAYA
 const key=(...a)=>JSON.stringify(a);
 const months='JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ');
 function month(v){
- if(v instanceof Date)return v.toISOString().slice(0,7);
- const s=norm(v).split(' ')[0];
- if(/^\d{4}[-/]\d{1,2}(?:$|[-/])/.test(s))return s.slice(0,4)+'-'+s.split(/[-/]/)[1].padStart(2,'0');
- if(/^\d{1,2}[-/]\d{4}$/.test(s))return s.slice(-4)+'-'+s.split(/[-/]/)[0].padStart(2,'0');
- const [,m,y]=s.split(/[-/]/);
- if(!m||!y)return '';
- return (y.length===2?'20':'')+y+'-'+String(Number(m)||months.indexOf(m)+1).padStart(2,'0');
+ if(v instanceof Date)return Number.isFinite(+v)?v.toISOString().slice(0,7):'';
+ const text=norm(v).replace(/^'/,'').replace(/\s+\d{1,2}:.*$/,'');
+ const valid=(year,m)=>+m>=1&&+m<=12?(year.length===2?'20':'')+year+'-'+String(+m).padStart(2,'0'):'';
+ const numeric=text.match(/^(20\d\d)(\d\d)$/);
+ if(numeric)return valid(numeric[1],numeric[2]);
+ if(/^\d{5}$/.test(text)&&+text>=36526&&+text<=73050)return new Date((+text-25569)*86400000).toISOString().slice(0,7);
+ const parts=text.split(/[.\s/'’-]+/);
+ if(parts.length<2||parts.length>3)return '';
+ const iso=/^\d{4}$/.test(parts[0]),year=iso?parts[0]:parts.at(-1);
+ if(!/^(?:\d{2}|\d{4})$/.test(year))return '';
+ const m=parts[iso?1:parts.length-2];
+ if(/^\d{1,2}$/.test(m))return valid(year,m);
+ const short=m.slice(0,3);
+ const translated={MEI:'MAY',AGU:'AUG',AGS:'AUG',OKT:'OCT',DES:'DEC'}[short]||short;
+ return valid(year,months.indexOf(translated)+1);
 }
 function num(v,local=false){
  if(typeof v==='number')return v;
@@ -172,7 +180,7 @@ export function simulate(books,p,defaultUnit=''){
    else aliases.set(k,[branch(v[3]),norm(v[4])]);
    continue;
   }
-  if(type!=='Lama'&&norm(v[0])&&month(v[0])!==p){if(!month(v[0]))issue(ref,'Periode salah');continue}
+  if(type!=='Lama'&&norm(v[0])&&month(v[0])!==p){if(!month(v[0]))issue(ref,'Periode tidak terbaca ('+norm(v[0]).slice(0,35)+'). Gunakan '+p);continue}
   if(type!=='Lama'&&!norm(v[0]))issue(ref,'Periode kosong • memakai '+p);
   const c=branch(v[1]);
   if(type==='Lama'&&sourceBranches.size&&!sourceBranches.has(c)&&!(c==='070'&&sourceBranches.has('010')))continue;
@@ -270,7 +278,12 @@ export function simulate(books,p,defaultUnit=''){
    }else{
     const hit=group.filter(q=>alias?.[1]||((!q.div||q.div===x.div)&&q.pr===x.pr));
     const matches=hit.length?hit:group.filter(q=>q.div&&q.div===x.div&&q.pr===q.div);
-    if(matches.length!==1){for(const q of group)q.errors.add('Cek padanan transaksi');reject('Principal atau divisi tidak cocok');continue}
+    if(matches.length!==1){
+     // A different principal on the same ID cannot invalidate Soft Heaven.
+     const related=group.filter(q=>!q.soft||!x.pr||q.pr===x.pr||q.div&&q.div===x.div&&isSoft(q.div)||isSoft(x.pr)||isSoft(x.div));
+     for(const q of related)q.errors.add('Cek principal atau divisi');
+     reject('Principal atau divisi tidak cocok');continue;
+    }
     t=matches[0];
    }
    if(!Number.isFinite(x.val)||('den' in x&&!Number.isFinite(x.den))){t.errors.add('Nilai kosong atau salah');reject('Angka tidak valid');continue}
@@ -302,7 +315,7 @@ export function simulate(books,p,defaultUnit=''){
    if(!t.docs)errors.add('Invoice belum cocok');
    if(!t.aoRows||!Number.isSafeInteger(t.ao)||t.ao<0)errors.add('AO belum cocok');
    if(errors.size)issue([c,who,pr].join(' / '),[...errors].join(', '));
-   special.push({c,id:t.who,name:t.name,team:[ch,t.spv].filter(Boolean).join(' / '),gross:t.gross,ret:t.ret,ao:t.ao,bad:errors.size>0,ref:t.ref});
+   special.push({c,id:t.who,name:t.name,team:[ch,t.spv].filter(Boolean).join(' / '),gross:t.gross,ret:t.ret,ao:t.ao,bad:errors.size>0,reason:[...errors].join(', '),ref:t.ref});
    return;
   }
   if(!pr||!['GT','MT','KOSMETIK'].includes(ch)||!(om>0&&ta>0))errors.add('Periksa principal, kanal dan target');

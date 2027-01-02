@@ -39,3 +39,26 @@ test('Atena money and SQL print date',()=>{
  const r=parseBook('GPP_RETUR_040.XLS',[['Sheet1',[['salesid','faktur','print','delivery','amount'],['0001','A','01-Nov-26','02-Dec-26',1]]]]);
  assert.equal(r.out[0].period,'2026-11');
 });
+
+test('target periods include Indonesian month labels and Excel serials',()=>{
+ for(const period of ['Jan-27','Januari 2027','202701',46388,'01/2027','1 Jan 2027']){
+  const b=demo();
+  for(const x of b.out)if(x.v)x.v[0]=period;
+  assert.equal(run(b).length,4,String(period));
+ }
+});
+test('Malang mixed principal imports isolate Soft Heaven without bypassing duplicate checks',()=>{
+ const b={name:'SQL',seen:['INVOICE','RETUR','AO'],out:[]};
+ for(const [sale,gross,ret,ao] of [['S1',3722810,72250,11],['S2',9930252.5,117450,33]]){
+  for(const [type,val,pr] of [['INVOICE',gross,'SOFT HEAVEN'],['RETUR',ret,'SOFT HEAVEN'],['AO',ao,'SOFT HEAVEN'],['INVOICE',245000,'OTHER']]){
+   b.out.push({sale,type,val,pr,c:'060',div:pr,ref:sale,...(type==='AO'?{}:{period:p,doc:sale+pr})});
+  }
+ }
+ const r=simulate([b],p);
+ assert.ok(r[3].rows.some(x=>x[1].includes('Principal')));
+ assert.deepEqual(r[8].rows.map(x=>Math.round(x[13])),[26253,102502,48378,48378,225510]);
+ b.out.push(b.out[0]);
+ const held=simulate([b],p)[8].rows;
+ assert.equal(held[0][13],null);
+ assert.equal(held.at(-1)[13],null);
+});

@@ -28,12 +28,13 @@ export function softReport(items,issue){
   const id=x.c+'|'+x.id;
   if(ids.has(id)){
    ids.get(id).bad=x.bad=true;
+   ids.get(id).reason=x.reason='Sales ganda';
    issue(x.ref,'Sales Soft Heaven ganda. Gunakan satu sumber per sales.');
   }
   ids.set(id,x);
   teams.get(k).members.push(x);
  }
- const totals=new Map();
+ const totals=new Map(),blocked=new Set();
  for(const {c,team,members} of teams.values()){
   const sums=Array(10).fill(0);
   const held=members.some(x=>x.bad);
@@ -44,17 +45,17 @@ export function softReport(items,issue){
    const tier=net>=60000000?8:net>=6000000?4:5;
    values[tier]=base;
    if(x.bad)values.fill(null,4);
-   rows.push([cities[c],team,x.name||x.id,...values,x.bad?null:base+bonus,x.bad?'Periksa data':base?'Lolos':[net<3000000?'Omzet < 3 jt':'',x.ao<5?'AO < 5':''].filter(Boolean).join(', '),x.c+' / '+x.id]);
+   rows.push([cities[c],team,x.name||x.id,...values,x.bad?null:base+bonus,x.bad?(x.reason||'Periksa data'):base?'Lolos':[net<3000000?'Omzet < 3 jt':'',x.ao<5?'AO < 5':''].filter(Boolean).join(', '),x.c+' / '+x.id]);
    values.slice(0,4).forEach((v,i)=>sums[i]+=v);
    sums[tier===8?8:tier+2]+=boss;
   }
   const amount=sums[6]+sums[7]+sums[8];
-  if(held)sums.fill(null,4);
+  if(held){sums.fill(null,4);blocked.add(c)}
   for(const role of ['SPV','ASM'])rows.push([cities[c],team,role,...sums,held?null:amount,held?'Periksa tim':'Rekap tim','']);
   const prev=totals.get(c)||0;
   totals.set(c,prev+rows.slice(-members.length-2).reduce((s,r)=>s+(r[13]??0),0));
  }
- for(const [c,total] of totals)rows.push([cities[c],'','TOTAL INSENTIF',...Array(10).fill(null),Math.round(total),'Total tersedia','']);
+ for(const [c,total] of totals)rows.push([cities[c],'','TOTAL INSENTIF',...Array(10).fill(null),blocked.has(c)?null:Math.round(total),blocked.has(c)?'Total tertahan':'Total tersedia','']);
  rows.sort((a,b)=>a[0].localeCompare(b[0]));
  return {name:'Soft Heaven',headers:['Cabang','Tim','Nama sales / peran','Omzet','Retur','Neto','AO','0,80%','0,50%','0,40%','0,25%','≥ 60 juta','Bonus AO','Total (Rp)','Status','Kode / ID'],rows};
 }

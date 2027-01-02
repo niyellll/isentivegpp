@@ -156,14 +156,15 @@ export function buildReport(w,report,period){
   head(sh,[...report[8].headers,'Paraf']);
   band(index,link('Soft Heaven    →    rincian Sales, SPV dan ASM',tab),teal,white);
   for(const values of report[8].rows){
-   const total=values[14]==='Total tersedia',team=!values[15]&&!total;
+   const total=values[2]==='TOTAL INSENTIF'&&!values[15],team=!values[15]&&!total;
    const row=line(sh,[...values,null],total?navy:team?'FBE0C9':null,total?white:ink,team||total,27);
    fmt(row,[4,5,6,8,9,10,11,12,13,14],'#,##0;[Red](#,##0);"-"');
    if(total){
     paint(row.getCell(14),'FFDF65',ink,true,11);
-    line(index,[values[0],'Soft Heaven',null,null,null,null,null,null,values[13]],mint,ink,true,30).getCell(9).numFmt=money;
+    line(index,[values[0],'Soft Heaven',null,null,null,null,null,null,values[13]??'Periksa data'],mint,ink,true,30).getCell(9).numFmt=money;
    }
   }
+  band(sh,'Neto = omzet dikurangi retur. Total sales = insentif omzet + bonus AO. Total cabang = sales + SPV + ASM.',pale,ink);
   band(sh,'Minimum per sales • omzet neto Rp3 juta dan 5 AO. Bonus sales Rp4.000 per 5 AO penuh. Total dihitung sebelum pembulatan.',pale,ink);
   band(sh,'Sales • 0,50% mulai Rp3 juta, 0,80% mulai Rp6 juta, Rp610.000 mulai Rp60 juta, Rp815.000 mulai Rp80 juta, Rp1.050.000 di atas Rp100 juta. SPV dan ASM masing-masing 50% dari insentif omzet.',pale,ink,10,36);
   if(!rows.length){

@@ -177,14 +177,32 @@ export function setupRaw(renderTable,download,kpi){
   }catch(err){$('rawError').textContent=err.message;$('rawError').scrollIntoView({block:'center'});return}
   $('rawTitle').textContent='Simulasi 2027 · '+period();
   const pending=report[0].rows.filter(r=>r[10]==null).length;
-  $('rawWarning').textContent=(report[8]?'Soft Heaven dihitung terpisah. ':'')+(!report[0].rows.length&&!report[8]?'Periksa periode dan cabang. ':pending?pending+' nominal belum dapat dihitung. ':'')+report[3].rows.length+' catatan validasi. '+($('rawError').textContent?'Ada file yang tidak dimuat. ':'')+(report[0].rows.length?'SCD terpisah.':'');
+  const softTotals=(report[8]?.rows||[]).filter(r=>r[2]==='TOTAL INSENTIF'&&!r[15]).map(r=>r[0]+' '+(r[13]==null?'tertahan':'Rp'+r[13].toLocaleString('id-ID')));
+  $('rawWarning').textContent=(softTotals.length?'Soft Heaven • '+softTotals.join(' · ')+'. ':'')+(!report[0].rows.length&&!report[8]?'Periksa periode dan cabang. ':pending?pending+' nominal skema umum belum dapat dihitung. ':'')+report[3].rows.length+' catatan validasi. '+($('rawError').textContent?'Ada file yang tidak dimuat. ':'')+(report[0].rows.length?'SCD terpisah.':'');
   $('rawTables').replaceChildren();
   [...report.slice(0,7),...report.slice(8)].forEach(({name,headers,rows,formats},i)=>{
    if(report[8]&&!report[0].rows.length&&![3,7].includes(i))return;
-   if(i===7)rows=rows.map(r=>r.map((x,j)=>j>=7&&j<=13&&typeof x==='number'?Math.round(x):x));
+   if(i===7){
+    headers=['Cabang','Sales / peran','Total (Rp)','Status','Neto','AO','Insentif omzet','Bonus AO','Tim','Kode / ID'];
+    rows=rows.map(r=>[r[0],r[2],r[13]==null?null:Math.round(r[13]),r[14],r[5],r[6],r[7]==null?null:Math.round(r.slice(7,12).reduce((s,v)=>s+v,0)),r[12],r[1],r[15]]);
+   }
    const box=document.createElement('details'),title=document.createElement('summary'),host=document.createElement('div');
-   host.id='raw-table-'+i;box.open=i===7||i===0&&rows.length>0||i===3&&!report[0].rows.length;title.textContent=name+' ('+rows.length+')';
-   box.append(title,host);$('rawTables').append(box);
+   host.id='raw-table-'+i;box.open=i===7||i===0&&rows.length>0||i===3&&!report[0].rows.length&&!report[8];title.textContent=name+' ('+rows.length+')';
+   box.append(title);
+   if(i===7){
+    const hint=document.createElement('p');
+    hint.textContent='Sales mendapat insentif dari omzet setelah retur ditambah Rp4.000 per 5 AO penuh. Rincian tarif ada di Excel, sheet SOFT HEAVEN.';
+    box.append(hint);
+   }
+   if(i===3&&rows.length){
+    const periods=rows.filter(r=>r[1].startsWith('Periode tidak terbaca')).length;
+    const missing=rows.filter(r=>r[1].includes('ID tanpa target')).length;
+    const hint=document.createElement('p');
+    hint.textContent=[periods?periods+' periode tidak terbaca. Contoh pengisian '+period()+'.':'',missing?missing+' catatan ID tanpa target. Cocokkan kode cabang dan ID di Target Sales.':'','Rincian lengkap di Excel, sheet Validasi.'].join(' ');
+    box.append(hint);
+   }
+   box.append(host);
+   if(i===7)$('rawTables').prepend(box);else $('rawTables').append(box);
    if(rows.length)renderTable(host.id,headers,rows,Object.keys(formats||{}).filter(k=>formats[k].includes('%')).map(k=>Number(k)-1));
    else host.textContent=i===3?'Tidak ada catatan.':'Tidak ada data.';
   });
