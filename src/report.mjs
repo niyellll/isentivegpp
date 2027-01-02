@@ -134,7 +134,7 @@ export function buildReport(w,report,period){
  if(totals.length){
   const total=line(index,['Total',...'BCDEFGH'.split('').map((col,i)=>fx('SUM('+col+'5:'+col+(4+codes.length)+')',sum(totals,i))),null],navy,white,true,30);
   fmt(total,[4,5,6,7],money);
- }else if(report[8])band(index,'Hasil Soft Heaven tersedia di tab khusus. Nominal belum dihitung.',pale,ink);
+ }else if(report[8])band(index,'Hasil Soft Heaven tersedia di tab khusus.',pale,ink);
  else band(index,'Belum ada hasil. Periksa periode dan target di Validasi.',amber,ink);
  for(const [name,list] of groups)details(sheet(w,name,name,[20,9,17,28,22,19,18,19,19,14,11,11,13,13,14,11,11,13,13,13,11,11,18,18,13,11,11,13,12,16,24,12,13,20,19,18],label,4,4,blue),list);
  index.addRow([]);band(index,'Panduan dan pemeriksaan',teal);
@@ -150,6 +150,28 @@ export function buildReport(w,report,period){
   if(!rows.length)band(s,'Tidak ada baris untuk periode ini.',pale,ink);
   band(index,link(title+'    →    '+rows.length+' baris',name),pale,blue,10);
  }
+ if(report[8]){
+  const tab='SOFT HEAVEN '+mon;
+  const sh=sheet(w,tab,'Insentif Soft Heaven    /    '+mon+' '+year,[16,20,26,18,16,18,9,13,13,13,13,16,14,17,23,18,12],label,3,3);
+  head(sh,[...report[8].headers,'Paraf']);
+  band(index,link('Soft Heaven    →    rincian Sales, SPV dan ASM',tab),teal,white);
+  for(const values of report[8].rows){
+   const total=values[14]==='Total tersedia',team=!values[15]&&!total;
+   const row=line(sh,[...values,null],total?navy:team?'FBE0C9':null,total?white:ink,team||total,27);
+   fmt(row,[4,5,6,8,9,10,11,12,13,14],'#,##0;[Red](#,##0);"-"');
+   if(total){
+    paint(row.getCell(14),'FFDF65',ink,true,11);
+    line(index,[values[0],'Soft Heaven',null,null,null,null,null,null,values[13]],mint,ink,true,30).getCell(9).numFmt=money;
+   }
+  }
+  band(sh,'Minimum per sales • omzet neto Rp3 juta dan 5 AO. Bonus sales Rp4.000 per 5 AO penuh. Total dihitung sebelum pembulatan.',pale,ink);
+  band(sh,'Sales • 0,50% mulai Rp3 juta, 0,80% mulai Rp6 juta, Rp610.000 mulai Rp60 juta, Rp815.000 mulai Rp80 juta, Rp1.050.000 di atas Rp100 juta. SPV dan ASM masing-masing 50% dari insentif omzet.',pale,ink,10,36);
+  if(!rows.length){
+   addTable(issues,'Validasi');
+   addTable(source,'Jejak sumber');
+   return w;
+  }
+ }
  addTable(people,'Rekap per orang');
  addTable(gaps,'Selisih');
  addTable(issues,'Validasi');
@@ -161,7 +183,7 @@ export function buildReport(w,report,period){
   const a=principals.get(k);a[4]++;a[5]+=r[5];
  }
  addTable({name:'PRINCIPLE',headers:['Cabang','Principal','Divisi','Kanal','Sales','Omzet sales'],rows:[...principals.values()],formats:{6:money}},'Principal dan divisi');
- if(report[8])addTable({...report[8],name:'SOFT HEAVEN '+mon},'Soft Heaven • realisasi terpisah, nominal belum dihitung');
+
  addTable(summary,'Simulasi per principal');addTable(detail,'Data perhitungan');addTable(source,'Jejak sumber');
  addTable({...notes,name:'NOTE',rows:[...notes.rows,['Hasil akhir','Tarif mengikuti skor. Jika syarat gagal, nominal nol. Nilai kosong berarti data belum cukup atau tidak berlaku.'],['Rincian','Baris SPV merangkum tim. Jangan menjumlahkan omzet SPV dan sales. Kolom % SL membandingkan aktual dengan ambang 90%.'],['Selisih','Kekurangan dihitung pada target dan penyebut saat ini. Kosong berarti data kurang atau indikator tidak berlaku.'],['Pembaruan','Ubah data sumber dan ekspor ulang dari aplikasi untuk menghitung ulang semua indikator.']]},'Catatan dan asumsi');
  const rules=sheet(w,'SIMUL','Skema perhitungan 2027',[20,18,14,12,12,12,12,18,19,19],label,3);

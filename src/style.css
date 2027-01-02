@@ -109,7 +109,7 @@ tbody tr:last-child td { border-bottom: none; }
 #templateBranch { display:flex; align-items:center; justify-content:space-between; gap:6px; padding-inline:12px; color:var(--ink,#172437); }
 #templateBranch[aria-expanded=true] { border-color:var(--blue); background:var(--pale-blue); }
 #templateBranch[aria-expanded=true] svg { transform:rotate(180deg); }
-#branchOptions { grid-column:1/-1; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+#branchOptions { grid-column:1/-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 #branchOptions [data-code="pair"] { grid-column:1/-1; order:-1; }
 #branchOptions button { font-weight:600; font-size:12px; padding-inline:3px; }
 #branchOptions button[aria-pressed=true] { color:white; border-color:var(--blue); background:var(--blue); }

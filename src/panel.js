@@ -1,3 +1,4 @@
+import {softTemplate,isSoft} from './soft.mjs';
 import {branchTemplate,locations} from './branches.mjs';
 import {prefill} from './native.mjs';
 import {saveWorkbook,sendWorkbook} from './excel.js';
@@ -17,6 +18,7 @@ export function setupRaw(renderTable,download,kpi){
   if(event.key==='Escape'){expand(false);trigger.focus({preventScroll:true})}
  };
  ['Semua cabang',...locations,'Kenjeran + Buntaran'].forEach((city,i)=>{
+  if(i===1||i===7)return;
   const pair=i>locations.length;
   const code=pair?'pair':i?'0'+i+'0':'';
   const option=document.createElement('button');
@@ -35,7 +37,7 @@ export function setupRaw(renderTable,download,kpi){
    }else picked.add(code);
    const codes=selected();
    const all=!codes.length||codes.length===locations.length;
-   $('branchName').textContent=all?'Semua cabang':codes.join()==='010,070'?'Kenjeran + Buntaran':codes.length===1?choices.querySelector('[data-code="'+codes[0]+'"]').textContent:codes.length+' cabang';
+   $('branchName').textContent=all?'Semua cabang':codes.join()==='010,070'?'Kenjeran + Buntaran':codes.length===1?choices.querySelector('[data-code="'+codes[0]+'"]').textContent:(codes.length-Number(picked.has('010')))+' cabang';
    trigger.title=all?'Semua cabang':codes.join(', ');
    for(const el of choices.children){
     el.setAttribute('aria-pressed',String(el.dataset.code==='pair'?picked.has('010')&&picked.has('070'):el.dataset.code?picked.has(el.dataset.code):all));
@@ -64,7 +66,8 @@ export function setupRaw(renderTable,download,kpi){
   }
   const has=k=>books.some(b=>b.out.some(x=>x.type===k));
   const target=has('Target Sales')||has('Lama');
-  const actual=has('INVOICE')||has('RETUR')||has('AO');
+  const soft=has('Soft Heaven')||books.some(b=>b.out.some(x=>isSoft(x.pr)||isSoft(x.div)));
+  const actual=soft||has('INVOICE')||has('RETUR')||has('AO');
   $('unitChoice').hidden=!books.some(b=>b.out.some(x=>x.type==='Fokus Produk'&&!String(x.v[6]??'').trim()));
   if($('unitChoice').hidden)$('unitFP').value='';
   $('draft').hidden=target||!books.some(b=>b.out.some(x=>x.c&&['INVOICE','RETUR','AO'].includes(x.type)));
@@ -78,8 +81,8 @@ export function setupRaw(renderTable,download,kpi){
    remove.onclick=()=>{books.splice(index,1);$('rawError').textContent='';refresh()};
    li.append(label,remove);$('rawList').append(li);
   }
-  const partial=!target||!has('INVOICE');
-  $('rawStatus').textContent=busy?'Membaca file…':!books.length?'Belum ada file.':!target?(actual?'Target belum ada. Rekap realisasi tersedia.':'Tambahkan target sales atau file omzet.'):!has('INVOICE')?'Tambahkan invoice untuk menghitung omzet.':books.length+' file untuk '+period()+'.';
+  const partial=!soft&&(!target||!has('INVOICE'));
+  $('rawStatus').textContent=busy?'Membaca file…':!books.length?'Belum ada file.':soft?'Soft Heaven • '+period():!target?(actual?'Target belum ada. Rekap realisasi tersedia.':'Tambahkan target sales atau file omzet.'):!has('INVOICE')?'Tambahkan invoice untuk menghitung omzet.':books.length+' file untuk '+period()+'.';
   $('calc').textContent=busy?'Membaca…':books.length&&partial?'Lihat laporan sementara':'Hitung simulasi';
   $('calc').disabled=busy||!(target||actual);
   $('rawFiles').disabled=busy;
@@ -143,7 +146,7 @@ export function setupRaw(renderTable,download,kpi){
  save('rawDemo',()=> 'Contoh_'+suffix(),()=>branchTemplate(period(),true,selected()));
  save('native',()=> 'Template_'+suffix(),()=>branchTemplate(period(),false,selected()));
  save('draft','Draf_Target',()=>prefill(books,period()));
- save('softTemplate',()=> 'Soft_Heaven_'+suffix(),()=>branchTemplate(period(),false,selected(),true));
+ save('softTemplate',()=> 'Soft_Heaven_'+suffix(),()=>softTemplate(period(),selected()));
  save('convert','Konversi_GPP',()=>migrate(books,period()));
  $('rawExport').onclick=()=>{
   const snapshot=report, p=period();
@@ -165,18 +168,20 @@ export function setupRaw(renderTable,download,kpi){
    const target=books.some(b=>b.out.some(x=>x.type==='Target Sales'||x.type==='Lama'));
    const input=books.slice();
    if(!target){
-    const rows=prefill(books,period())[0].rows;
+    const rows=prefill(books,period())[0].rows.filter(v=>!isSoft(v[6])&&!isSoft(v[7]));
     input.push({name:'Draf tanpa target',seen:['Target Sales'],out:rows.map((v,i)=>({type:'Target Sales',v,ref:'Baris '+(i+1)}))});
    }
    report=simulate(input,period(),$('unitFP').value);
-   if(!target)report[3].rows.unshift(['Target sales','Belum diunggah. Realisasi sementara tanpa pembayaran.']);
+   if(!target&&report[0].rows.length)report[3].rows.unshift(['Target sales','Belum diunggah. Realisasi sementara tanpa pembayaran.']);
    if(!report[0].rows.length&&!report[8])report[3].rows.unshift(['Periode dan cabang','Tidak ada target yang cocok untuk '+period()+'. Periksa periode, kode cabang dan ID sales.']);
   }catch(err){$('rawError').textContent=err.message;$('rawError').scrollIntoView({block:'center'});return}
   $('rawTitle').textContent='Simulasi 2027 · '+period();
   const pending=report[0].rows.filter(r=>r[10]==null).length;
-  $('rawWarning').textContent=(report[8]?'Soft Heaven terpisah tanpa nominal. ':'')+(!report[0].rows.length&&!report[8]?'Periksa periode dan cabang. ':pending?pending+' nominal belum dapat dihitung. ':'')+report[3].rows.length+' catatan validasi. '+($('rawError').textContent?'Ada file yang tidak dimuat. ':'')+'SCD terpisah.';
+  $('rawWarning').textContent=(report[8]?'Soft Heaven dihitung terpisah. ':'')+(!report[0].rows.length&&!report[8]?'Periksa periode dan cabang. ':pending?pending+' nominal belum dapat dihitung. ':'')+report[3].rows.length+' catatan validasi. '+($('rawError').textContent?'Ada file yang tidak dimuat. ':'')+(report[0].rows.length?'SCD terpisah.':'');
   $('rawTables').replaceChildren();
   [...report.slice(0,7),...report.slice(8)].forEach(({name,headers,rows,formats},i)=>{
+   if(report[8]&&!report[0].rows.length&&![3,7].includes(i))return;
+   if(i===7)rows=rows.map(r=>r.map((x,j)=>j>=7&&j<=13&&typeof x==='number'?Math.round(x):x));
    const box=document.createElement('details'),title=document.createElement('summary'),host=document.createElement('div');
    host.id='raw-table-'+i;box.open=i===7||i===0&&rows.length>0||i===3&&!report[0].rows.length;title.textContent=name+' ('+rows.length+')';
    box.append(title,host);$('rawTables').append(box);

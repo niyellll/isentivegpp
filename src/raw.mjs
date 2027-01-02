@@ -1,3 +1,4 @@
+import {isSoft,softHeaders,softReport} from './soft.mjs';
 import {tiers,weights} from './memo.mjs';
 const norm=v=>String(v??'').trim().replace(/\s+/g,' ').toUpperCase();
 const id=v=>norm(v).replace(/^0+(?=\d+$)/,'');
@@ -5,7 +6,7 @@ const branch=v=>{
  const text=norm(v);
  return places[text]||text.match(/^0[1-7]0(?=\s|$)/)?.[0]||text.padStart(3,'0');
 };
-const places={BUNTARAN:'070',SURABAYA:'010',GEDANGAN:'030',GRESIK:'020',JOMBANG:'050',LAMONGAN:'040',MALANG:'060'};
+const places={KENJERAN:"010","KENJERAN + BUNTARAN":"010",BUNTARAN:'070',SURABAYA:'010',GEDANGAN:'030',GRESIK:'020',JOMBANG:'050',LAMONGAN:'040',MALANG:'060'};
 const key=(...a)=>JSON.stringify(a);
 const months='JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ');
 function month(v){
@@ -79,6 +80,14 @@ export function parseBook(name,sheets){
    continue;
   }
   const h=rows[pos].map(norm), has=x=>h.includes(x), atena=has('KD. SALESMAN');
+  if(title==='SOFT HEAVEN'&&has('CABANG')&&has('ID SALES')){
+   if(!has('OMZET')||!has('AO'))throw Error('Soft Heaven • perlu kolom Omzet dan AO');
+   seen.push('Soft Heaven');
+   rows.slice(pos+1).forEach((r,i)=>{
+    if(r?.some(x=>norm(x)))out.push({type:'Soft Heaven',ref:sheet+' #'+(pos+i+2),v:softHeaders.map(k=>r[h.indexOf(norm(k))])});
+   });
+   continue;
+  }
   const spec=Object.keys(columns).find(k=>norm(k)===title.replace(/^SOFT HEAVEN - /,''));
   const legacy=has('SALES ID')&&has('TARGET OMSET')&&has('NAMA SPV');
   const type=spec|| (legacy?'Lama':has('QTY_AO')||has('JML AO')?'AO':has('SUBAMOUNT')||has('JML VER.')?'SL':has('TOTPLANVISIT')||has('TOTAL PLAN VISIT')?'VISIT':has('ITEM_ID')||has('KD. BARANG')?'FP':has('FAKTUR')||has('NO. TRANS')?(/RETUR/i.test(sheet+' '+name)?'RETUR':'INVOICE'):'');
@@ -146,6 +155,16 @@ export function simulate(books,p,defaultUnit=''){
  const products=[];
  const add=(map,k,t)=>{if(map.has(k)){map.get(k).errors.add('Target ganda');issue(t.ref,'Target ganda');return false}map.set(k,t);return true};
  for(const {type,v,ref,fp,soft:dedicated} of rows){
+  if(type==='Soft Heaven'){
+   const c=branch(v[0]),who=id(v[1]);
+   const value=n=>num(n,/^-?\d{1,3}(\.\d{3})+$/.test(norm(n)));
+   const gross=value(v[4]),ret=norm(v[5])?Math.abs(value(v[5])):0,ao=value(v[6]);
+   if(!/^0[1-7]0$/.test(c)||!who||!Number.isFinite(gross)||gross<0||!Number.isFinite(ret)||!Number.isSafeInteger(ao)||ao<0){
+    throw Error(ref+' • Periksa cabang, ID sales, omzet, retur dan AO Soft Heaven.');
+   }
+   special.push({c,id:who,name:norm(v[2]),team:norm(v[3]),gross,ret,ao,ref});
+   continue;
+  }
   if(type==='Padanan'){
    if(!v[0]||!v[1]||!v[3]){issue(ref,'Padanan tidak lengkap');continue}
    const k=key(branch(v[0]),id(v[1]),norm(v[2]));
@@ -164,7 +183,7 @@ export function simulate(books,p,defaultUnit=''){
   }else if(type==='Fokus Produk')products.push({v,ref});
   else {
    const who=id(v[2]),pr=norm(v[6]),ch=norm(v[5]),spv=norm(v[4]);
-   const soft=dedicated||/SOFTHEAVEN|SOPHAVEN|SOPHEAVEN|SOFTHAVEN/.test((pr+' '+norm(v[7])).replace(/[^A-Z]/g,''));
+   const soft=dedicated||isSoft(pr)||isSoft(v[7]);
    const t={...blank(),soft,c,who,display:norm(v[2]),pr,ch,spv,name:norm(v[3]),div:norm(v[7]),om:num(v[8]),ta:num(v[9]),visit:norm(v[10]),cos:num(v[11]),role:'SALES',ref};
    if(!add(targets,key(c,who,pr),t))continue;
    const k=key(c,who);
@@ -183,7 +202,17 @@ export function simulate(books,p,defaultUnit=''){
   }
   t.goal+=amount;t.units.add(unit);sku.set(k,{t,amount,code,unit,value:0});
  }
- if(!targets.size)issue(p,'Tidak ada target sales. Periksa periode dan file target.');
+ for(const b of books)for(const x of b.out){
+  if(!x.sale||!['INVOICE','AO','RETUR'].includes(x.type)||!(isSoft(x.pr)||isSoft(x.div))||x.period&&x.period!==p)continue;
+  const c=x.c,who=x.sale,pr=x.pr;
+  if(!/^0[1-7]0$/.test(c)||targets.has(key(c,who,pr))||c==='010'&&targets.has(key('070',who,pr)))continue;
+  const t={...blank(),soft:true,c,who,display:x.originalId||who,name:x.salesName,pr,div:'',ch:'',spv:'',role:'SALES',ref:x.ref};
+  targets.set(key(c,who,pr),t);
+  const k=key(c,who);
+  if(!sales.has(k))sales.set(k,[]);
+  sales.get(k).push(t);
+ }
+ if(!targets.size&&!special.length)issue(p,'Tidak ada target sales. Periksa periode dan file target.');
  const coverage=new Map();
  const duplicates=new Set(),sources=new Map();
  for(const b of books){
@@ -234,7 +263,7 @@ export function simulate(books,p,defaultUnit=''){
     a.value+=value;a.t.fp+=value;used++;continue;
    }
    if(x.type==='SL'||x.type==='VISIT'){
-    const selected=group.filter(q=>x.type==='SL'?q.ch==='MT':q.visit!=='TIDAK');
+    const selected=group.filter(q=>!q.soft&&(x.type==='SL'?q.ch==='MT':q.visit!=='TIDAK'));
     if(!selected.length){ignored++;continue}
     if(selected.length!==1){for(const q of selected)q.errors.add(x.type+' lintas principal');reject('Perlu pemisahan '+x.type);continue}
     t=selected[0];
@@ -271,8 +300,9 @@ export function simulate(books,p,defaultUnit=''){
   const o=pct(net,om),a=pct(t.ao,ta),f=pct(t.fp,t.goal),sl=pct(t.si,t.so),v=pct(t.real,t.plan);
   if(t.soft){
    if(!t.docs)errors.add('Invoice belum cocok');
+   if(!t.aoRows||!Number.isSafeInteger(t.ao)||t.ao<0)errors.add('AO belum cocok');
    if(errors.size)issue([c,who,pr].join(' / '),[...errors].join(', '));
-   special.push([isSales?'Sales':'SPV',c,who,t.name||'',pr,t.div||'',om,t.gross,t.ret,net,o,ta,t.ao,a,t.goal,t.fp,f,sl,v,errors.size?'Periksa data':'Skema khusus belum dihitung']);
+   special.push({c,id:t.who,name:t.name,team:[ch,t.spv].filter(Boolean).join(' / '),gross:t.gross,ret:t.ret,ao:t.ao,bad:errors.size>0,ref:t.ref});
    return;
   }
   if(!pr||!['GT','MT','KOSMETIK'].includes(ch)||!(om>0&&ta>0))errors.add('Periksa principal, kanal dan target');
@@ -315,6 +345,7 @@ export function simulate(books,p,defaultUnit=''){
  }
  for(const t of targets.values()){
   evaluate(t);
+  if(t.soft)continue;
   const k=key(t.c,t.spv,t.pr,t.ch);
   if(!teams.has(k))teams.set(k,[]);
   teams.get(k).push(t);
@@ -335,7 +366,7 @@ export function simulate(books,p,defaultUnit=''){
   }
   evaluate(t);
  }
- for(const [k,t] of boss)if(!teams.has(k))issue(t.ref,'Target SPV tanpa anggota yang cocok');
+ for(const [k,t] of boss)if(!teams.has(k)&&!t.soft&&!isSoft(t.pr)&&!special.some(x=>x.c===t.c&&x.team.split(' / ').at(-1)===t.who))issue(t.ref,'Target SPV tanpa anggota yang cocok');
  const people=new Map();
  for(const r of results){
   const k=key(r[0],r[1],r[2]);
@@ -361,7 +392,7 @@ export function simulate(books,p,defaultUnit=''){
  {name:'Selisih',headers:['Cabang','ID','Principal','Kanal','Peran','Ke target omzet','Ke batas AO','Ke batas visit','Ke target FP','Satuan FP','Ke SL 90%','Kelebihan SCD','Status'],rows:gaps,formats:{6:'#,##0.00',9:'#,##0.00',11:'#,##0.00',12:'#,##0.00'}},
  {name:'Catatan',headers:['Keterangan','Isi'],widths:[26,115],rows:[['Periode',p],['Status','Simulasi skema 2027. Bukan persetujuan pembayaran. Periksa Validasi dan kelengkapan sumber.'],...template(p,false).at(-1).rows.slice(-4)]}
  ];
- if(special.length)report.push({name:'Soft Heaven',headers:['Peran','Cabang','ID','Nama','Principal','Divisi','Target omzet','Invoice','Retur','Omzet neto','% omzet','Target AO','AO','% AO','Target FP','FP','% FP','SL','Visit','Status'],rows:special,formats:{7:'#,##0',8:'#,##0',9:'#,##0',10:'#,##0',11:'0.00%',14:'0.00%',17:'0.00%',18:'0.00%',19:'0.00%'}});
+ if(special.length)report.push(softReport(special,issue));
  if(defaultUnit&&products.some(x=>!norm(x.v[6])))report[7].rows.push(['Satuan FP kosong','Mengikuti pilihan pengguna: '+defaultUnit]);
  // Excel numeric cells cannot contain NaN or Infinity. Missing inputs stay blank.
  for(const sheet of report)for(const row of sheet.rows)for(let i=0;i<row.length;i++){

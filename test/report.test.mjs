@@ -117,12 +117,46 @@ test('Soft Heaven targets and legacy spelling are isolated from standard payouts
  }
  const parse=sheets=>parseBook('input.xlsx',sheets.map(s=>[s.name,[s.headers,...s.rows]]));
  const r=simulate([parse(inputs),parse(sh)],p);
- assert.deepEqual(r[8].rows.map(row=>row[9]),[500000000,500000000]);
+ assert.deepEqual(r[8].rows.map(row=>row[5]),[500000000,500000000,500000000,null]);
  assert.equal(r[0].rows.length,2);
  assert.ok(r[5].rows.every(row=>row[2]!=='0012'&&row[2]!=='SP01'));
  const w=buildReport(new Excel.Workbook(),r,p);
  assert.ok(w.getWorksheet('SOFT HEAVEN JAN'));
  const old=template(p,true);
  for(const s of old)for(const row of s.rows)for(let i=0;i<row.length;i++)if(row[i]==='ALFA')row[i]='SOPHAVEN';
- assert.equal(simulate([parse(old)],p)[8].rows.length,2);
+ assert.equal(simulate([parse(old)],p)[8].rows.length,4);
+});
+
+import {softRate,softTemplate} from '../src/soft.mjs';
+test('November Soft Heaven branch totals use full precision including both supervisors',async()=>{
+ const p='2026-11',s=softTemplate(p,[])[0];
+ const data=[
+ ['010',7009978,0,5],['070',8812990,467985,19],['010',28781128.69,0,15],
+ ['020',10748944.1,19360,21],['020',1077150,0,3],['020',3841580,0,13],
+ ['050',5484382.25,1647822.25,19],['050',22150122,176400,40],
+ ['060',3722810,72250,11],['060',9930252.5,117450,33]];
+ const rows=data.map(([c,g,r,a],i)=>[c,'S'+i,'Agent '+i,i===0?'GT':'',g,r,a]);
+ const book=parseBook('nov.xlsx',[[s.name,[s.headers,...rows]]]);
+ const result=simulate([book],p);
+ assert.deepEqual(result[3].rows,[]);
+ const expected={Surabaya:734178,Gresik:234089,Jombang:433945,Malang:225510};
+ const totals=result[8].rows.filter(r=>r[14]==='Total tersedia');
+ assert.deepEqual(Object.fromEntries(totals.map(r=>[r[0],Math.round(r[13])])),expected);
+ const w=buildReport(new Excel.Workbook(),result,p);
+ const read=new Excel.Workbook();
+ await read.xlsx.load(await w.xlsx.writeBuffer());
+ assert.ok(read.getWorksheet('SOFT HEAVEN NOV'));
+ assert.equal(result[0].rows.length,0);
+});
+test('Soft Heaven gates, tiers and whole blocks',()=>{
+ for(const [net,expected] of [[2999999,0],[3000000,15000],[6000000,48000],[60000000,610000],[80000000,815000],[100000000,815000],[100000001,1050000]]){
+  assert.deepEqual(softRate(net,19),[expected,expected/2,expected?12000:0]);
+ }
+ assert.deepEqual(softRate(99000000,4),[0,0,0]);
+});
+test('Soft Heaven raw invoice, return and AO alone need no target',()=>{
+ const b={name:'SQL',seen:['INVOICE','RETUR','AO'],out:['INVOICE','RETUR','AO'].map((type,i)=>({type,c:'010',sale:'1',pr:'SOFT HEAVEN',div:'',val:[8812990,467985,19][i],...(i===2?{}:{doc:'D'+i,period:'2026-11'})}))};
+ const r=simulate([b],'2026-11');
+ assert.deepEqual(r[3].rows,[]);
+ assert.equal(Math.round(r[8].rows[0][13]),78760);
 });
