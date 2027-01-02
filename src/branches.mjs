@@ -8,14 +8,15 @@ const principals=['Arunika','Cempaka','Lentera','Purnama'];
 const names=['Ayu','Bima','Citra','Damar','Eka','Farah','Galih','Hana','Indra','Jati','Kirana','Laras','Maya','Nanda'];
 export function branchTemplate(p,demo,selected="",targetOnly=false){
  const codes=new Set(Array.isArray(selected)?selected:selected?[selected]:[]);
- const [sales,fp,spv,alias,guide]=template(p,false);
+ const [sales,fp,spv,guide]=template(p,false);
  const index={name:'Daftar Cabang',headers:['Cabang','Nama cabang','Sumber','Sheet data','Sales','SPV','Keterangan'],widths:[14,22,38,16,14,14,62],rows:[]};
- const result=[index,sales,fp,spv,alias,guide];
+ const result=[index,sales,fp,spv,guide];
  guide.rows.unshift([codes.size?'Cabang '+[...codes].sort().join(', '):'Tujuh cabang',targetOnly?'Isi target untuk cabang yang tercantum di Daftar Cabang.':demo?'Latihan dengan data fiktif. Unggah hanya file ini, lalu klik Hitung simulasi.':'Untuk data asli, isi target dan pilih ekspor bulanan atau isi sheet per sumber. Jangan masukkan keduanya.'],
   ['Nama sheet','SQL 010 BBM OMSET berarti sumber SQL, cabang 010, BBM, data omzet. GPP mencakup folder GPP dan MJS.'],
-  ['Buntaran','Bila data 070 tercatat di 010 dan ID ada di keduanya, isi Padanan. Jangan menggandakan ekspor.']);
+  ['Buntaran','Gunakan 010 untuk Kenjeran dan 070 untuk Buntaran. Jika ekspor 010 sudah mencakup 070, cukup unggah sekali.']);
  if(targetOnly){
-  guide.rows.splice(1,1);
+  for(const sheet of [sales,fp,spv])sheet.name='Soft Heaven - '+sheet.name;
+  guide.rows.splice(1,1,['Soft Heaven','Khusus Soft Heaven. Isi principal sesuai ekspor asli, lalu unggah bersama data transaksi. Nominal khusus belum dihitung.']);
   index.headers=['Cabang','Nama cabang'];
   index.widths=[14,22];
  }
@@ -26,7 +27,7 @@ export function branchTemplate(p,demo,selected="",targetOnly=false){
    index.rows.push([c,city]);
    continue;
   }
-  index.rows.push([c,city,sources.map(j=>j===2?'GPP & MJS':labels[j]).join(', '),sources.length*6,demo?sources.length*2:null,demo?sources.length:null,i===6?'Periksa juga padanan 010.':demo?'Data latihan':'Isi dari ekspor cabang.']);
+  index.rows.push([c,city,sources.map(j=>j===2?'GPP & MJS':labels[j]).join(', '),sources.length*6,demo?sources.length*2:null,demo?sources.length:null,i===6?'Cek apakah sudah masuk ekspor 010.':demo?'Data latihan':'Isi dari ekspor cabang.']);
   for(const j of sources){
    const sql=j!==3, group=labels[j],ch=channels[j],pr=principals[j],div=pr.toUpperCase(),boss='SP'+c+(j+1);
    const base=[500,250,400,160][j]*1000000;

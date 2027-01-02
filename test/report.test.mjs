@@ -15,10 +15,12 @@ test('seven branches share one SBY-BUN detail, keep sales and SPV separate',asyn
  const w=buildReport(new Excel.Workbook(),data,p);
  const read=new Excel.Workbook();
  await read.xlsx.load(await w.xlsx.writeBuffer());
- assert.equal(read.getWorksheet('Ringkasan').getCell('D12').result,5950000000);
- assert.equal(read.getWorksheet('Ringkasan').getCell('E12').result,6300000);
+ assert.equal(read.getWorksheet('Ringkasan').getCell('D11').result,5950000000);
+ assert.equal(read.getWorksheet('Ringkasan').getCell('E11').result,6300000);
  assert.equal(read.getWorksheet('RINCIAN SBY-BUN JAN').rowCount,12);
- assert.equal(read.getWorksheet('BUNTARAN JAN').getCell('A1').text.includes('Buntaran'),true);
+ assert.ok(read.getWorksheet('KENJERAN-BUNTARAN JAN'));
+ assert.equal(read.getWorksheet('BUNTARAN JAN'),undefined);
+ assert.equal(read.getWorksheet('KENJERAN-BUNTARAN JAN').getColumn(1).values.filter(v=>typeof v==='string'&&v.includes(' / SP01')).length,2);
  assert.equal(read.worksheets.filter(s=>s.name.startsWith('RINCIAN ')).length,6);
 });
 
@@ -102,4 +104,25 @@ test('templates and simulation preserve each selection of 1–7 branches',()=>{
    assert.deepEqual([...new Set(result[0].rows.map(row=>row[1]))].sort(),selected);
   }
  }
+});
+
+test('Soft Heaven targets and legacy spelling are isolated from standard payouts',async()=>{
+ const p='2027-01';
+ const sh=branchTemplate(p,false,['010'],true);
+ const inputs=template(p,true);
+ assert.ok(!sh.concat(inputs).some(s=>s.name==='Padanan'));
+ for(const sheet of sh.slice(1,4)){
+  const regular=inputs.find(s=>s.name===sheet.name.replace('Soft Heaven - ',''));
+  sheet.rows=regular.rows.splice(0,sheet.name.endsWith('Fokus Produk')?2:1);
+ }
+ const parse=sheets=>parseBook('input.xlsx',sheets.map(s=>[s.name,[s.headers,...s.rows]]));
+ const r=simulate([parse(inputs),parse(sh)],p);
+ assert.deepEqual(r[8].rows.map(row=>row[9]),[500000000,500000000]);
+ assert.equal(r[0].rows.length,2);
+ assert.ok(r[5].rows.every(row=>row[2]!=='0012'&&row[2]!=='SP01'));
+ const w=buildReport(new Excel.Workbook(),r,p);
+ assert.ok(w.getWorksheet('SOFT HEAVEN JAN'));
+ const old=template(p,true);
+ for(const s of old)for(const row of s.rows)for(let i=0;i<row.length;i++)if(row[i]==='ALFA')row[i]='SOPHAVEN';
+ assert.equal(simulate([parse(old)],p)[8].rows.length,2);
 });

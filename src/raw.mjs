@@ -50,17 +50,16 @@ export function template(p,demo){
  FP:[['0012','101',80,400000],['0012','102',100,500000],['0024','201',20,1000000]],
  SL:[['0024',1000000,920000]],VISIT:[['0012',100,88]]
  };
- const sheets=Object.entries(columns).map(([name,headers])=>({name,headers,rows:demo?data[name]||[]:[],
+ const sheets=Object.entries(columns).filter(([name])=>name!=='Padanan').map(([name,headers])=>({name,headers,rows:demo?data[name]||[]:[],
  formats:name==='Target Sales'?{2:'@',3:'@',9:'#,##0'}:name==='Target SPV'?{2:'@',7:'#,##0'}:name==='Fokus Produk'?{2:'@',3:'@',5:'@',6:'#,##0'}:{1:'@',2:'@',4:'@'}}));
  if(demo)for(const [name,headers] of Object.entries(exampleHeaders))sheets.push({name,headers:['Cabang',...headers],rows:data[name].map(row=>['010',...row])});
  sheets.push({name:'Panduan',headers:['Bagian','Cara menggunakan'],widths:[25,114],rows:[
  ['Mulai',demo?'File latihan fiktif. Pilih file ini saja, lalu hitung. Jangan gabungkan dengan transaksi asli.':'Isi target, lalu pilih file ini bersama ekspor SQL dan Atena untuk bulan yang sama.'],
  ['Target Sales','Satu baris per bulan YYYY-MM, cabang, sales dan principal. Gunakan kode teks. Kanal GT, MT atau KOSMETIK.'],
- ['Divisi','Samakan dengan nama divisi pada ekspor. Gunakan Padanan jika nama atau kode cabang berbeda.'],
+ ['Divisi','Samakan dengan nama divisi pada ekspor.'],
  ['Visit SQL','YA jika absensi wajib SQL, selain itu TIDAK. Untuk Kosmetik isi ambang AO dalam angka, misalnya 80.'],
  ['Fokus Produk','Satu baris per SKU. Pilih RP untuk nilai atau QTY untuk kuantitas. Samakan satuan per principal dan tim.'],
  ['Target SPV','Satu baris per SPV, kanal dan principal. Skema SUBSIDI atau NON SUBSIDI. Isi SCD dalam satuan yang sama.'],
- ['Padanan','Opsional. Contoh 010 | SR001 | DIV A | 070 | ALFA. Untuk data tanpa divisi, ID harus unik atau isi padanan tanpa divisi.'],
  ['File asli','Gunakan ekspor per cabang dengan kode 010–070 pada nama file. Jangan gabungkan file gabungan dan detail yang sama.'],
  ['Periode','Invoice memakai delivery, retur memakai print. Atena memakai Tgl. Terkirim dan Tgl. Nota sebagai asumsi simulasi.'],
  ['Simulasi 2027','Poin proporsional maksimal bobot, FP dari jumlah aktual dibagi jumlah target. SL minimal 90%. Skor dibulatkan ke bawah.'],
@@ -80,7 +79,7 @@ export function parseBook(name,sheets){
    continue;
   }
   const h=rows[pos].map(norm), has=x=>h.includes(x), atena=has('KD. SALESMAN');
-  const spec=Object.keys(columns).find(k=>norm(k)===title);
+  const spec=Object.keys(columns).find(k=>norm(k)===title.replace(/^SOFT HEAVEN - /,''));
   const legacy=has('SALES ID')&&has('TARGET OMSET')&&has('NAMA SPV');
   const type=spec|| (legacy?'Lama':has('QTY_AO')||has('JML AO')?'AO':has('SUBAMOUNT')||has('JML VER.')?'SL':has('TOTPLANVISIT')||has('TOTAL PLAN VISIT')?'VISIT':has('ITEM_ID')||has('KD. BARANG')?'FP':has('FAKTUR')||has('NO. TRANS')?(/RETUR/i.test(sheet+' '+name)?'RETUR':'INVOICE'):'');
   if(!type)continue;
@@ -100,7 +99,7 @@ export function parseBook(name,sheets){
    const r=rows[i];if(!r||!r.some(x=>norm(x)))continue;
    const get=(...ks)=>r[indexes.get(ks.find(k=>indexes.has(k)))];
    const ref=sheet+' #'+(i+1);
-   if(spec){out.push({type,ref,v:columns[spec].map(k=>get(norm(k)))});continue}
+   if(spec){out.push({type,ref,soft:title.startsWith('SOFT HEAVEN - '),v:columns[spec].map(k=>get(norm(k)))});continue}
    if(legacy){
     if(places[norm(r[0])]){cab=places[norm(r[0])];continue}
     if(!r[0]||norm(r[0])==='SALES ID')continue;
@@ -138,6 +137,7 @@ export function parseBook(name,sheets){
 const blank=()=>({gross:0,ret:0,ao:0,fp:0,goal:0,so:0,si:0,plan:0,real:0,docs:0,aoRows:0,errors:new Set(),units:new Set()});
 export function simulate(books,p,defaultUnit=''){
  const gaps=[];
+ const special=[];
  const targets=new Map(),sales=new Map(),boss=new Map(),aliases=new Map(),sku=new Map(),docs=new Set(),issues=[],trace=[],results=[],detail=[],focus=[],teams=new Map();
  const issue=(where,msg)=>issues.push([where,msg]);
  const sourceBranches=new Set();
@@ -145,7 +145,7 @@ export function simulate(books,p,defaultUnit=''){
  const rows=books.flatMap(b=>b.out.filter(x=>x.v).map(x=>({...x,ref:b.name+' / '+x.ref})));
  const products=[];
  const add=(map,k,t)=>{if(map.has(k)){map.get(k).errors.add('Target ganda');issue(t.ref,'Target ganda');return false}map.set(k,t);return true};
- for(const {type,v,ref,fp} of rows){
+ for(const {type,v,ref,fp,soft:dedicated} of rows){
   if(type==='Padanan'){
    if(!v[0]||!v[1]||!v[3]){issue(ref,'Padanan tidak lengkap');continue}
    const k=key(branch(v[0]),id(v[1]),norm(v[2]));
@@ -160,11 +160,12 @@ export function simulate(books,p,defaultUnit=''){
   if(!/^0[1-7]0$/.test(c)||!norm(v[2])){issue(ref,'Cabang atau ID kosong');continue}
   if(type==='Target SPV'){
    const [, ,who,pr,ch,role,a,b,scd,act]=v.map(norm);
-   add(boss,key(c,who,pr,ch),{...blank(),c,who,pr,ch,role,om:num(a),ta:num(b),scd:num(scd),act:num(act),ref});
+   add(boss,key(c,who,pr,ch),{...blank(),soft:dedicated,c,who,pr,ch,role,om:num(a),ta:num(b),scd:num(scd),act:num(act),ref});
   }else if(type==='Fokus Produk')products.push({v,ref});
   else {
    const who=id(v[2]),pr=norm(v[6]),ch=norm(v[5]),spv=norm(v[4]);
-   const t={...blank(),c,who,display:norm(v[2]),pr,ch,spv,name:norm(v[3]),div:norm(v[7]),om:num(v[8]),ta:num(v[9]),visit:norm(v[10]),cos:num(v[11]),role:'SALES',ref};
+   const soft=dedicated||/SOFTHEAVEN|SOPHAVEN|SOPHEAVEN|SOFTHAVEN/.test((pr+' '+norm(v[7])).replace(/[^A-Z]/g,''));
+   const t={...blank(),soft,c,who,display:norm(v[2]),pr,ch,spv,name:norm(v[3]),div:norm(v[7]),om:num(v[8]),ta:num(v[9]),visit:norm(v[10]),cos:num(v[11]),role:'SALES',ref};
    if(!add(targets,key(c,who,pr),t))continue;
    const k=key(c,who);
    if(!sales.has(k))sales.set(k,[]);
@@ -212,7 +213,11 @@ export function simulate(books,p,defaultUnit=''){
    let c=alias?.[0]||x.c;
    if(!alias&&c==='010'&&!sales.has(key(c,x.sale))&&sales.has(key('070',x.sale)))c='070';
    let group=sales.get(key(c,x.sale))||[];
-   if(!alias&&x.c==='010'&&sales.has(key('010',x.sale))&&sales.has(key('070',x.sale))){reject('Perlu padanan 010 atau 070');continue}
+   if(!alias&&x.c==='010'&&sales.has(key('010',x.sale))&&sales.has(key('070',x.sale))){
+    for(const t of [...group,...sales.get(key('070',x.sale))])t.errors.add('ID ambigu 010/070');
+    reject('ID ada di Kenjeran dan Buntaran. Periksa kode cabang dan ID sales.');
+    continue;
+   }
    if(alias?.[1])group=group.filter(t=>t.pr===alias[1]);
    if(x.doc!==undefined){
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(x.period)){reject('Tanggal kosong atau salah');continue}
@@ -264,6 +269,12 @@ export function simulate(books,p,defaultUnit=''){
   const isSales=!!t.display,net=Math.round((t.gross-t.ret)*100)/100;
   const pct=(n,d)=>d>0?n/d:null;
   const o=pct(net,om),a=pct(t.ao,ta),f=pct(t.fp,t.goal),sl=pct(t.si,t.so),v=pct(t.real,t.plan);
+  if(t.soft){
+   if(!t.docs)errors.add('Invoice belum cocok');
+   if(errors.size)issue([c,who,pr].join(' / '),[...errors].join(', '));
+   special.push([isSales?'Sales':'SPV',c,who,t.name||'',pr,t.div||'',om,t.gross,t.ret,net,o,ta,t.ao,a,t.goal,t.fp,f,sl,v,errors.size?'Periksa data':'Skema khusus belum dihitung']);
+   return;
+  }
   if(!pr||!['GT','MT','KOSMETIK'].includes(ch)||!(om>0&&ta>0))errors.add('Periksa principal, kanal dan target');
   if(isSales&&!t.spv)errors.add('SPV kosong');
   if(!isSales&&!(t.scd>0&&t.act>=0))errors.add('SCD belum lengkap');
@@ -292,7 +303,7 @@ export function simulate(books,p,defaultUnit=''){
   const label=[c,who,pr,ch].join(' / ');
 
   if(errors.size)issue(label,[...errors].join(', '));
-  if(/KINO|SOFT HEAVEN|SOPHAVEN/.test(pr+' '+t.div))issue(label,'Hanya skema umum. Periksa ketentuan khusus.');
+  if(/KINO/.test(pr+' '+t.div))issue(label,'Hanya skema umum. Periksa ketentuan khusus.');
   const gap=(target,actual)=>Math.max(0,Math.round((target-actual)*100)/100);
   gaps.push([c,who,pr,ch,isSales?'Sales':'SPV',t.docs&&om>0?gap(om,net):null,
    t.aoRows&&ta>0&&threshold>0&&threshold<=1?Math.max(0,Math.ceil(ta*threshold-1e-9)-t.ao):null,
@@ -311,6 +322,11 @@ export function simulate(books,p,defaultUnit=''){
  for(const [k,members] of teams){
   const t=boss.get(k);
   if(!t){issue(JSON.parse(k).join(' / '),'Target SPV belum diisi');continue}
+  t.soft=members.some(child=>child.soft)||t.soft;
+  if(t.soft&&members.some(child=>!child.soft)){
+   issue(t.ref,'Tim campuran Soft Heaven. Pisahkan target SPV per principal.');
+   continue;
+  }
   t.visit=members[0].visit;t.cos=members[0].cos;
   for(const child of members){
    for(const field of ['gross','ret','ao','goal','fp','so','si','plan','real','docs','aoRows'])t[field]+=child[field];
@@ -345,6 +361,7 @@ export function simulate(books,p,defaultUnit=''){
  {name:'Selisih',headers:['Cabang','ID','Principal','Kanal','Peran','Ke target omzet','Ke batas AO','Ke batas visit','Ke target FP','Satuan FP','Ke SL 90%','Kelebihan SCD','Status'],rows:gaps,formats:{6:'#,##0.00',9:'#,##0.00',11:'#,##0.00',12:'#,##0.00'}},
  {name:'Catatan',headers:['Keterangan','Isi'],widths:[26,115],rows:[['Periode',p],['Status','Simulasi skema 2027. Bukan persetujuan pembayaran. Periksa Validasi dan kelengkapan sumber.'],...template(p,false).at(-1).rows.slice(-4)]}
  ];
+ if(special.length)report.push({name:'Soft Heaven',headers:['Peran','Cabang','ID','Nama','Principal','Divisi','Target omzet','Invoice','Retur','Omzet neto','% omzet','Target AO','AO','% AO','Target FP','FP','% FP','SL','Visit','Status'],rows:special,formats:{7:'#,##0',8:'#,##0',9:'#,##0',10:'#,##0',11:'0.00%',14:'0.00%',17:'0.00%',18:'0.00%',19:'0.00%'}});
  if(defaultUnit&&products.some(x=>!norm(x.v[6])))report[7].rows.push(['Satuan FP kosong','Mengikuti pilihan pengguna: '+defaultUnit]);
  // Excel numeric cells cannot contain NaN or Infinity. Missing inputs stay blank.
  for(const sheet of report)for(const row of sheet.rows)for(let i=0;i<row.length;i++){
@@ -370,7 +387,7 @@ export function migrate(books,p){
   check.get(k).push([index+2,r[1],r[2],r[3],r[6],r[8],r[9],r[4]]);
  });
  for(const group of check.values())if(group.length>1)conflicts.push(...group);
- sheets.splice(4,0,{name:'Cek Target',headers:['Baris Target Sales','Cabang','ID Sales','Nama','Principal','Target omzet','Target AO','SPV'],rows:conflicts,formats:{6:'#,##0.00'},widths:[24,14,16,32,26,20,14,25]});
+ sheets.splice(3,0,{name:'Cek Target',headers:['Baris Target Sales','Cabang','ID Sales','Nama','Principal','Target omzet','Target AO','SPV'],rows:conflicts,formats:{6:'#,##0.00'},widths:[24,14,16,32,26,20,14,25]});
  sheets.at(-1).rows.unshift(['Konversi','Lihat Cek Target untuk duplikat saat konversi. Periksa divisi dan SKU (RP). Lengkapi Visit SQL, AO Kosmetik dan Target SPV.']);
  return sheets;
 }

@@ -16,27 +16,32 @@ export function setupRaw(renderTable,download,kpi){
  choices.onkeydown=event=>{
   if(event.key==='Escape'){expand(false);trigger.focus({preventScroll:true})}
  };
- ['Semua cabang',...locations].forEach((city,i)=>{
-  const code=i?'0'+i+'0':'';
+ ['Semua cabang',...locations,'Kenjeran + Buntaran'].forEach((city,i)=>{
+  const pair=i>locations.length;
+  const code=pair?'pair':i?'0'+i+'0':'';
   const option=document.createElement('button');
   option.type='button';
   option.dataset.code=code;
-  option.textContent=code?code+' · '+city:city;
+  option.textContent=code&&!pair?code+' · '+city:city;
   option.setAttribute('aria-pressed',String(!i));
   option.onclick=()=>{
    if(!code)picked.clear();
-   else if(picked.has(code)){
+   else if(pair){
+    if(picked.size>2&&picked.has('010')&&picked.has('070')){
+     picked.delete('010');picked.delete('070');
+    }else{picked.add('010');picked.add('070')}
+   }else if(picked.has(code)){
     if(picked.size>1)picked.delete(code);
    }else picked.add(code);
    const codes=selected();
    const all=!codes.length||codes.length===locations.length;
-   $('branchName').textContent=all?'Semua cabang':codes.length===1?choices.querySelector('[data-code="'+codes[0]+'"]').textContent:codes.length+' cabang';
+   $('branchName').textContent=all?'Semua cabang':codes.join()==='010,070'?'Kenjeran + Buntaran':codes.length===1?choices.querySelector('[data-code="'+codes[0]+'"]').textContent:codes.length+' cabang';
    trigger.title=all?'Semua cabang':codes.join(', ');
    for(const el of choices.children){
-    el.setAttribute('aria-pressed',String(el.dataset.code?picked.has(el.dataset.code):all));
+    el.setAttribute('aria-pressed',String(el.dataset.code==='pair'?picked.has('010')&&picked.has('070'):el.dataset.code?picked.has(el.dataset.code):all));
    }
   };
-  choices.append(option);
+  if(pair)choices.prepend(option);else choices.append(option);
  });
  document.addEventListener('click',event=>{
   if(!choices.hidden&&!trigger.contains(event.target)&&!choices.contains(event.target))expand(false);
@@ -138,7 +143,7 @@ export function setupRaw(renderTable,download,kpi){
  save('rawDemo',()=> 'Contoh_'+suffix(),()=>branchTemplate(period(),true,selected()));
  save('native',()=> 'Template_'+suffix(),()=>branchTemplate(period(),false,selected()));
  save('draft','Draf_Target',()=>prefill(books,period()));
- save('rawBlank',()=> 'Target_GPP_'+suffix(),()=>branchTemplate(period(),false,selected(),true));
+ save('softTemplate',()=> 'Soft_Heaven_'+suffix(),()=>branchTemplate(period(),false,selected(),true));
  save('convert','Konversi_GPP',()=>migrate(books,period()));
  $('rawExport').onclick=()=>{
   const snapshot=report, p=period();
@@ -165,15 +170,15 @@ export function setupRaw(renderTable,download,kpi){
    }
    report=simulate(input,period(),$('unitFP').value);
    if(!target)report[3].rows.unshift(['Target sales','Belum diunggah. Realisasi sementara tanpa pembayaran.']);
-   if(!report[0].rows.length)report[3].rows.unshift(['Periode dan cabang','Tidak ada target yang cocok untuk '+period()+'. Periksa periode, kode cabang dan ID sales.']);
+   if(!report[0].rows.length&&!report[8])report[3].rows.unshift(['Periode dan cabang','Tidak ada target yang cocok untuk '+period()+'. Periksa periode, kode cabang dan ID sales.']);
   }catch(err){$('rawError').textContent=err.message;$('rawError').scrollIntoView({block:'center'});return}
   $('rawTitle').textContent='Simulasi 2027 · '+period();
   const pending=report[0].rows.filter(r=>r[10]==null).length;
-  $('rawWarning').textContent=(!report[0].rows.length?'Periksa periode dan cabang. ':pending?pending+' nominal belum dapat dihitung. ':'')+report[3].rows.length+' catatan validasi. '+($('rawError').textContent?'Ada file yang tidak dimuat. ':'')+'SCD terpisah.';
+  $('rawWarning').textContent=(report[8]?'Soft Heaven terpisah tanpa nominal. ':'')+(!report[0].rows.length&&!report[8]?'Periksa periode dan cabang. ':pending?pending+' nominal belum dapat dihitung. ':'')+report[3].rows.length+' catatan validasi. '+($('rawError').textContent?'Ada file yang tidak dimuat. ':'')+'SCD terpisah.';
   $('rawTables').replaceChildren();
-  report.slice(0,7).forEach(({name,headers,rows,formats},i)=>{
+  [...report.slice(0,7),...report.slice(8)].forEach(({name,headers,rows,formats},i)=>{
    const box=document.createElement('details'),title=document.createElement('summary'),host=document.createElement('div');
-   host.id='raw-table-'+i;box.open=i===0||i===3&&!report[0].rows.length;title.textContent=name+' ('+rows.length+')';
+   host.id='raw-table-'+i;box.open=i===7||i===0&&rows.length>0||i===3&&!report[0].rows.length;title.textContent=name+' ('+rows.length+')';
    box.append(title,host);$('rawTables').append(box);
    if(rows.length)renderTable(host.id,headers,rows,Object.keys(formats||{}).filter(k=>formats[k].includes('%')).map(k=>Number(k)-1));
    else host.textContent=i===3?'Tidak ada catatan.':'Tidak ada data.';
