@@ -108,7 +108,7 @@ export function buildReport(w,report,period){
  const [summary,detail,sku,issues,source,people,gaps,notes]=report;
  const [year,m]=period.split('-'),mon='JAN FEB MAR APR MEI JUN JUL AGU SEP OKT NOV DES'.split(' ')[+m-1];
  const label=mon+' '+year+'     /     GPP     •     SIMULASI 2027';
- const rows=summary.rows.map((r,i)=>({r,d:detail.rows[i],division:r[15]||r[3]}));
+ const rows=summary.rows.map((r,i)=>({r,d:detail.rows[i],division:r[15]||'—'}));
  const combined=rows.some(x=>x.r[1]==='010')&&rows.some(x=>x.r[1]==='070');
  const groupCode=c=>combined&&c==='070'?'010':c;
  const codes=[...new Set(rows.map(x=>groupCode(x.r[1])))].sort((a,b)=>['010','070','020','030','040','050','060'].indexOf(a)-['010','070','020','030','040','050','060'].indexOf(b));

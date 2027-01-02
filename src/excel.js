@@ -25,12 +25,14 @@ export async function saveWorkbook(filename, sheets, books=[]) {
   const workbook = new ExcelJS.Workbook();
   for (const { name, headers, rows, widths, formats = {} } of sheets) {
     const sheet = workbook.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
-    sheet.columns = headers.map((header, i) => ({ header, width: widths?.[i] ?? Math.max(header.length + 4, 18) }));
-    sheet.addRows(rows);
+    const simpleFP=name==='Fokus Produk'&&headers[3]==='Principal';
+    const visible=values=>simpleFP?values.filter((_,i)=>i!==3):values;
+    sheet.columns = visible(headers).map((header, i) => ({ header, width: widths?.[i] ?? Math.max(header.length + 4, 18) }));
+    sheet.addRows(simpleFP?rows.map(visible):rows);
     sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
     sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF153B37' } };
-    sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
-    for (const [column, format] of Object.entries(formats)) sheet.getColumn(Number(column)).numFmt = format;
+    sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: visible(headers).length } };
+    for (const [column, format] of Object.entries(formats)) sheet.getColumn(Number(column)-(simpleFP&&Number(column)>4?1:0)).numFmt = format;
   }
   addDivisionList(workbook,sheets,books);
   return sendWorkbook(filename, workbook);

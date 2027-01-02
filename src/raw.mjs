@@ -207,20 +207,24 @@ export function simulate(books,p,defaultUnit=''){
  }
  for(const {v,ref} of products){
   const c=branch(v[1]),who=id(v[2]),code=id(v[4]),amount=num(v[5]),unit=norm(v[6])||defaultUnit;
-  let t=targets.get(key(c,who,norm(v[3])));
-  if(!t){
-   const choices=(sales.get(key(c,who))||[]).filter(q=>!q.soft);
-   if((sales.get(key(c,who))||[]).length===1&&choices.length===1&&(!norm(v[3])||norm(v[3])===choices[0].name))t=choices[0];
-   else if(choices.length){for(const q of choices)q.errors.add('Konfirmasi principal FP');issue(ref,'Periksa SKU '+norm(v[4])+' dan isi principal sesuai produk, bukan nama sales');continue}
-  }
-  if(!t){issue(ref,'SKU tanpa target sales');continue}
-  if(!unit)t.errors.add('Pilih satuan FP di aplikasi');
+  // Match actuals once per branch, sales ID and SKU. A legacy principal
+  // may designate a recipient, but never changes the actuals lookup key.
+  const candidates=(sales.get(key(c,who))||[]).filter(q=>!q.soft);
+  const explicit=candidates.find(q=>q.pr===norm(v[3]));
+  const t=explicit||(candidates.length===1?candidates[0]:null);
+  const recipients=t?[t]:candidates;
+  const flag=message=>recipients.forEach(q=>q.errors.add(message));
   const k=key(c,who,code);
   if(!code||!(amount>0)||unit&&!['QTY','RP'].includes(unit)||sku.has(k)){
-   t.errors.add('SKU ganda atau target SKU salah');sku.get(k)?.t.errors.add('SKU ganda');issue(ref,'Periksa SKU dan satuan');continue
+   flag('SKU ganda atau target SKU salah');sku.get(k)?.flag('SKU ganda');issue(ref,'Periksa SKU dan satuan');continue
   }
-  if(unit){t.goal+=amount;t.units.add(unit)}
-  sku.set(k,{t,amount,code,unit,value:0,rp:0,qty:0});
+  if(!t){
+   flag('FP lintas divisi');
+   issue(ref,candidates.length?'SKU '+norm(v[4])+' direkap sekali per sales. Pembagian poin antar divisi belum ditentukan.':'SKU tanpa target sales');
+  }
+  if(!unit)flag('Pilih satuan FP di aplikasi');
+  if(t&&unit){t.goal+=amount;t.units.add(unit)}
+  sku.set(k,{t,flag,c,who:norm(v[2]),amount,code:norm(v[4]),unit,value:0,rp:0,qty:0});
  }
  for(const b of books)for(const x of b.out){
   if(!x.sale||!['INVOICE','AO','RETUR'].includes(x.type)||!(isSoft(x.pr)||isSoft(x.div))||x.period&&x.period!==p)continue;
@@ -272,18 +276,18 @@ export function simulate(books,p,defaultUnit=''){
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(x.period)){reject('Tanggal kosong atau salah');continue}
     if(x.period!==p){outside++;continue}
    }
-   if(!x.sale||!group.length){reject('ID tanpa target');ignored++;continue}
+   if(!x.sale||(!group.length&&x.type!=='FP')){reject('ID tanpa target');ignored++;continue}
    let t;
    if(x.type==='FP'){
     const a=sku.get(key(c,x.sale,x.sku));
-    if(!a){ignored++;continue}
-    if(!group.includes(a.t)){reject('SKU di luar padanan');continue}
+    if(!a){if(!group.length)reject('ID tanpa target');ignored++;continue}
+    if(a.t&&!group.includes(a.t)){reject('SKU di luar padanan');continue}
     if(Number.isFinite(x.val))a.rp+=x.val;
     if(Number.isFinite(x.qty))a.qty+=x.qty;
     if(!a.unit){used++;continue}
     const value=a.unit==='RP'?x.val:x.qty;
-    if(!Number.isFinite(value)){a.t.errors.add('Nilai FP salah');reject('FP tidak valid');continue}
-    a.value+=value;a.t.fp+=value;used++;continue;
+    if(!Number.isFinite(value)){a.flag('Nilai FP salah');reject('FP tidak valid');continue}
+    a.value+=value;if(a.t)a.t.fp+=value;used++;continue;
    }
    if(x.type==='SL'||x.type==='VISIT'){
     const selected=group.filter(q=>!q.soft&&(x.type==='SL'?q.ch==='MT':q.visit!=='TIDAK'&&!(q.direct>0)));
@@ -325,7 +329,7 @@ export function simulate(books,p,defaultUnit=''){
    coverage.get(x.c).add(x.type);
   }
  }
- for(const a of sku.values())focus.push([a.t.c,a.t.display,a.t.pr,a.code,a.unit||'Pilih satuan',a.amount,a.unit?a.value:null,a.unit?a.value/a.amount:null,a.rp,a.qty]);
+ for(const a of sku.values())focus.push([a.c,a.who,a.t?.div||'',a.code,a.unit||'Pilih satuan',a.amount,a.unit?a.value:null,a.unit?a.value/a.amount:null,a.rp,a.qty]);
  function evaluate(t){
   const {c,ch,pr,om,ta,role,errors}=t;
   const who=t.display||t.who;
@@ -392,6 +396,7 @@ export function simulate(books,p,defaultUnit=''){
    issue(t.ref,'Tim campuran Soft Heaven. Pisahkan target SPV per principal.');
    continue;
   }
+  t.div=[...new Set(members.map(m=>m.div).filter(Boolean))].join(' / ');
   t.visit=members[0].visit;t.cos=members[0].cos;
   if(members.length===1)t.direct=members[0].direct;
   else if(members.some(child=>child.direct>0))t.errors.add('Perlu data plan dan realisasi visit tim');
@@ -421,7 +426,7 @@ export function simulate(books,p,defaultUnit=''){
  const report=[
  {name:'Simulasi',headers:['Peran','Cabang','ID','Principal','Kanal','Omzet neto','Syarat','Skor','Tarif skor','Dasar','Simulasi Rp','SCD terpisah','Skema','SPV','Nama','Divisi','Perlu diperiksa'],rows:results,formats:{6:'#,##0',9:'0%',10:'#,##0',11:'#,##0',12:'#,##0'}},
  {name:'Rincian',headers:['Peran','Cabang','ID','Principal','Kanal','Invoice','Retur','Omzet','Target omzet','% omzet','AO','Target AO','% AO','FP','Target FP','% FP','SI','SO','SL','Visit','Plan','% Visit','Poin omzet','Poin AO','Poin FP','Poin SL','Target SCD','Aktual SCD','Sumber target'],rows:detail,formats:{10:'0.00%',13:'0.00%',16:'0.00%',19:'0.00%',22:'0.00%'}},
- {name:'SKU',headers:['Cabang','Sales','Principal','SKU','Satuan','Target','Aktual','Rasio','Nilai (Rp)','Jumlah'],rows:focus,formats:{8:'0.00%',9:'#,##0.00'}},
+ {name:'SKU',headers:['Cabang','Sales','Divisi','SKU','Satuan','Target','Aktual','Rasio','Nilai (Rp)','Jumlah'],rows:focus,formats:{8:'0.00%',9:'#,##0.00'}},
  {name:'Validasi',headers:['Lokasi','Perlu diperiksa'],rows:issues,widths:[60,85]},
  {name:'Sumber',headers:['File','Jenis','Baris','Aktual dipakai','Beda bulan','Di luar KPI'],rows:trace,widths:[55,45]},
  {name:'Rekap Orang',headers:['Peran','Cabang','ID','Nama','Grup','Omzet','Simulasi Rp','SCD terpisah','Grup tertahan'],rows:recap,formats:{6:'#,##0',7:'#,##0',8:'#,##0'}},

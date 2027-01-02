@@ -103,3 +103,24 @@ test('incomplete FP or missing actual source still holds affected sales',()=>{
  a.out=a.out.filter(x=>x.type!=='FP');
  assert.equal(run(a)[0][10],null);
 });
+
+test('FP without principal uses sales and SKU once, preserving code and SPV divisions',()=>{
+ const sheets=template(p,true);
+ const fp=sheets.find(s=>s.name==='Fokus Produk');
+ fp.headers=fp.headers.filter((_,i)=>i!==3);
+ for(const row of fp.rows)row.splice(3,1);
+ const book=parseBook('data.xlsx',sheets.map(s=>[s.name,[s.headers,...s.rows]]));
+ const report=simulate([book],p);
+ assert.equal(report[2].rows[0][3],'00101');
+ assert.equal(report[2].rows[0][6],80);
+ assert.equal(report[0].rows[2][15],'A');
+ const sales=book.out.find(x=>x.type==='Target Sales');
+ const v=sales.v.slice();
+ v[6]='ANOTHER';v[7]='OTHER';
+ book.out.push({...sales,v});
+ const mixed=simulate([book],p);
+ assert.equal(mixed[2].rows.length,3);
+ assert.equal(mixed[2].rows[0][6],80);
+ assert.equal(mixed[0].rows[0][10],null);
+ assert.equal(mixed[0].rows[2][10],null);
+});
