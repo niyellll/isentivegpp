@@ -62,3 +62,25 @@ test('Malang mixed principal imports isolate Soft Heaven without bypassing dupli
  assert.equal(held[0][13],null);
  assert.equal(held.at(-1)[13],null);
 });
+
+test('target by unique name, percentage visit and unmatched ID audit',()=>{
+ const b=demo(),s=b.out.find(x=>x.type==='Target Sales'),fp=b.out.find(x=>x.type==='Fokus Produk');
+ s.v[10]=0.81;fp.v[3]=s.v[3];fp.v[6]='';
+ b.out.push({...b.out.find(x=>x.type==='INVOICE'),sale:'OTHER'});
+ const r=simulate([b],p);
+ assert.equal(r[1].rows[0][21],.81);
+ assert.equal(r[0].rows[0][10],null);
+ assert.equal(r[3].unmatched.rows[0][2],1);
+ assert.equal(r[2].rows[0][8],400000);
+ assert.equal(simulate([b],p,'QTY')[0].rows[0][10],450000);
+});
+test('INACO source suffix only mapped within principal',()=>{
+ const b=demo();
+ for(const x of b.out){
+  if(x.v)x.v=x.v.map(a=>a==='ALFA'?'NIRAMAS UTAMA':a==='A'?'INACO':a);
+  if(x.pr==='ALFA'){x.pr='NIRAMAS UTAMA';x.div='INACO - GPP'}
+ }
+ assert.equal(run(b)[0][5],500000000);
+ b.out.find(x=>x.type==='INVOICE').pr='OTHER';
+ assert.equal(run(b)[0][5],-10000000);
+});

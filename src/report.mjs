@@ -58,7 +58,7 @@ function branchReport(s,local,pp,sub,vals){
  s.getRow(3).height=8;s.getRow(4).height=23;s.getRow(5).height=32;
  for(const [a,b,label,total,bg,fg] of panels){
   brief(4,a,b,label,bg,fg,10);
-  brief(5,a,b,total,bg,fg,15).numFmt=moneyFmt;
+  brief(5,a,b,total??'Belum lengkap',bg,fg,15).numFmt=moneyFmt;
  }
  s.getRow(6).height=8;
  band(s,link('Buka rincian KPI    →    '+sub+'       •       '+vals[0]+' sales     /     '+vals[1]+' SPV     /     '+vals[6]+' hasil tertahan',sub),pale,blue,11,26);
@@ -122,7 +122,8 @@ export function buildReport(w,report,period){
   const [name,abbr]=pair?['Kenjeran-Buntaran','SBY-BUN']:branches[c]||['Cabang '+c,c];
   const tab=name.toUpperCase()+' '+mon,sub='RINCIAN '+abbr+' '+mon;
   const pp=people.rows.filter(r=>groupCode(r[1])===c),sales=pp.filter(r=>r[0]==='Sales'),spv=pp.filter(r=>r[0]==='SPV');
-  const vals=[sales.length,spv.length,sum(sales,5),sum(sales,6),sum(spv,6),sum(spv,7),pp.filter(r=>r[6]==null).length];
+  const available=(list,n)=>list.some(x=>x[n]!=null)?sum(list,n):null;
+  const vals=[sales.length,spv.length,sum(sales,5),available(sales,6),available(spv,6),available(spv,7),pp.filter(r=>r[6]==null).length];
   totals.push(vals);
   const row=line(index,[link(code+'  '+name,tab),...vals,link('Lihat '+abbr,sub)],null,ink,false,30);
   fmt(row,[4,5,6,7],money);for(const n of [1,9])paint(row.getCell(n),mint,teal,true);
@@ -132,11 +133,12 @@ export function buildReport(w,report,period){
   branchReport(s,local,pp,sub,vals);
  }
  if(totals.length){
-  const total=line(index,['Total',...'BCDEFGH'.split('').map((col,i)=>fx('SUM('+col+'5:'+col+(4+codes.length)+')',sum(totals,i))),null],navy,white,true,30);
+  const total=line(index,['Total',...'BCDEFGH'.split('').map((col,i)=>totals.every(r=>r[i]==null)?null:fx('SUM('+col+'5:'+col+(4+codes.length)+')',sum(totals,i))),null],navy,white,true,30);
   fmt(total,[4,5,6,7],money);
  }else if(report[8])band(index,'Hasil Soft Heaven tersedia di tab khusus.',pale,ink);
  else band(index,'Belum ada hasil. Periksa periode dan target di Validasi.',amber,ink);
  for(const [name,list] of groups)details(sheet(w,name,name,[20,9,17,28,22,19,18,19,19,14,11,11,13,13,14,11,11,13,13,13,11,11,18,18,13,11,11,13,12,16,24,12,13,20,19,18],label,4,4,blue),list);
+ if(issues.unmatched)band(index,link(issues.unmatched.rows.length+' catatan ID tanpa target • periksa daftar di tab Di luar target','Di luar target'),amber,ink);
  index.addRow([]);band(index,'Panduan dan pemeriksaan',teal);
  function addTable(data,title=data.name){
   const {name,headers,rows,formats={},widths=[]}=data;
@@ -150,6 +152,7 @@ export function buildReport(w,report,period){
   if(!rows.length)band(s,'Tidak ada baris untuk periode ini.',pale,ink);
   band(index,link(title+'    →    '+rows.length+' baris',name),pale,blue,10);
  }
+ if(issues.unmatched)addTable(issues.unmatched,'Di luar target • belum masuk perhitungan');
  if(report[8]){
   const tab='SOFT HEAVEN '+mon;
   const sh=sheet(w,tab,'Insentif Soft Heaven    /    '+mon+' '+year,[16,20,26,18,16,18,9,13,13,13,13,16,14,17,23,18,12],label,3,3);
@@ -185,7 +188,7 @@ export function buildReport(w,report,period){
  }
  addTable({name:'PRINCIPLE',headers:['Cabang','Principal','Divisi','Kanal','Sales','Omzet sales'],rows:[...principals.values()],formats:{6:money}},'Principal dan divisi');
 
- addTable(summary,'Simulasi per principal');addTable(detail,'Data perhitungan');addTable(source,'Jejak sumber');
+ addTable({...summary,widths:[14,12,18,35,15,20,21,11,12,17,19,19,20,18,32,26,72]},'Simulasi per principal');addTable(detail,'Data perhitungan');addTable(source,'Jejak sumber');
  addTable({...notes,name:'NOTE',rows:[...notes.rows,['Hasil akhir','Tarif mengikuti skor. Jika syarat gagal, nominal nol. Nilai kosong berarti data belum cukup atau tidak berlaku.'],['Rincian','Baris SPV merangkum tim. Jangan menjumlahkan omzet SPV dan sales. Kolom % SL membandingkan aktual dengan ambang 90%.'],['Selisih','Kekurangan dihitung pada target dan penyebut saat ini. Kosong berarti data kurang atau indikator tidak berlaku.'],['Pembaruan','Ubah data sumber dan ekspor ulang dari aplikasi untuk menghitung ulang semua indikator.']]},'Catatan dan asumsi');
  const rules=sheet(w,'SIMUL','Skema perhitungan 2027',[20,18,14,12,12,12,12,18,19,19],label,3);
  matrix(rules);

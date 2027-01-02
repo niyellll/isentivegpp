@@ -178,7 +178,7 @@ export function setupRaw(renderTable,download,kpi){
   $('rawTitle').textContent='Simulasi 2027 · '+period();
   const pending=report[0].rows.filter(r=>r[10]==null).length;
   const softTotals=(report[8]?.rows||[]).filter(r=>r[2]==='TOTAL INSENTIF'&&!r[15]).map(r=>r[0]+' '+(r[13]==null?'tertahan':'Rp'+r[13].toLocaleString('id-ID')));
-  $('rawWarning').textContent=(softTotals.length?'Soft Heaven • '+softTotals.join(' · ')+'. ':'')+(!report[0].rows.length&&!report[8]?'Periksa periode dan cabang. ':pending?pending+' nominal skema umum belum dapat dihitung. ':'')+report[3].rows.length+' catatan validasi. '+($('rawError').textContent?'Ada file yang tidak dimuat. ':'')+(report[0].rows.length?'SCD terpisah.':'');
+  $('rawWarning').textContent=(softTotals.length?'Soft Heaven • '+softTotals.join(' · ')+'. ':'')+(!report[0].rows.length&&!report[8]?'Periksa periode dan cabang. ':pending?pending+' nominal skema umum belum dapat dihitung. ':'')+report[3].rows.length+' catatan validasi. '+(report[3].unmatched?report[3].unmatched.rows.length+' catatan ID tanpa target, lihat Di luar target. ':'')+($('rawError').textContent?'Ada file yang tidak dimuat. ':'')+(report[0].rows.length?'SCD terpisah.':'');
   $('rawTables').replaceChildren();
   [...report.slice(0,7),...report.slice(8)].forEach(({name,headers,rows,formats},i)=>{
    if(report[8]&&!report[0].rows.length&&![3,7].includes(i))return;
@@ -206,6 +206,12 @@ export function setupRaw(renderTable,download,kpi){
    if(rows.length)renderTable(host.id,headers,rows,Object.keys(formats||{}).filter(k=>formats[k].includes('%')).map(k=>Number(k)-1));
    else host.textContent=i===3?'Tidak ada catatan.':'Tidak ada data.';
   });
+  if(report[3].unmatched){
+   const {name,headers,rows}=report[3].unmatched;
+   const box=document.createElement('details'),title=document.createElement('summary'),host=document.createElement('div');
+   host.id='outside-target';title.textContent=name+' ('+rows.length+') • cocokkan ID dan cabang jika perlu dihitung';
+   box.append(title,host);$('rawTables').append(box);renderTable(host.id,headers,rows,[]);
+  }
   $('report-empty').hidden=true;
   $('rawReport').hidden=false;location.hash='laporan';$('laporan').scrollIntoView({block:'start'});
  };
