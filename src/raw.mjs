@@ -65,7 +65,7 @@ export function template(p,demo){
  sheets.push({name:'Panduan',headers:['Bagian','Cara menggunakan'],widths:[25,114],rows:[
  ['Mulai',demo?'File latihan fiktif. Pilih file ini saja, lalu hitung. Jangan gabungkan dengan transaksi asli.':'Isi target, lalu pilih file ini bersama ekspor SQL dan Atena untuk bulan yang sama.'],
  ['Target Sales','Satu baris per bulan YYYY-MM, cabang, sales dan principal. Gunakan kode teks. Kanal GT, MT atau KOSMETIK.'],
- ['Divisi','Pilih dari dropdown di Target Sales. Tambah nama baru di Daftar Divisi sesuai ekspor.'],
+ ['Divisi','Masukkan invoice dahulu. Pilihan Divisi di Target Sales berasal dari invoice SQL dan Atena.'],
  ['Visit SQL','YA jika absensi wajib SQL, selain itu TIDAK. Untuk Kosmetik isi ambang AO dalam angka, misalnya 80.'],
  ['Fokus Produk','Tanpa FP, kosongkan SKU dan target. Poin FP nol. Jika ada FP, isi per SKU dengan satuan RP atau QTY.'],
  ['Target SPV','Satu baris per SPV, kanal dan principal. Skema SUBSIDI atau NON SUBSIDI. Isi SCD dalam satuan yang sama.'],

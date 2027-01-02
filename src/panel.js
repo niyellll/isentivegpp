@@ -139,7 +139,7 @@ export function setupRaw(renderTable,download,kpi){
  function save(id,filename,rows){
   $(id).onclick=()=>{
    if(!$('period').reportValidity())return;
-   download($(id),async()=>{try{await saveWorkbook((typeof filename==='function'?filename():filename)+'_'+period()+'.xlsx',rows())}catch{$('rawError').textContent='Unduhan gagal. Periksa ukuran file.'}});
+   download($(id),async()=>{try{await saveWorkbook((typeof filename==='function'?filename():filename)+'_'+period()+'.xlsx',rows(),books)}catch{$('rawError').textContent='Unduhan gagal. Periksa ukuran file.'}});
   };
  }
  const suffix=()=>picked.size&&picked.size<locations.length?'Cabang_'+selected().join('_'):'7_Cabang';

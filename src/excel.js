@@ -20,7 +20,7 @@ export async function readWorkbook(file) {
   return workbook;
 }
 
-export async function saveWorkbook(filename, sheets) {
+export async function saveWorkbook(filename, sheets, books=[]) {
   const { default: ExcelJS } = await import('exceljs/dist/exceljs.min.js');
   const workbook = new ExcelJS.Workbook();
   for (const { name, headers, rows, widths, formats = {} } of sheets) {
@@ -32,7 +32,7 @@ export async function saveWorkbook(filename, sheets) {
     sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
     for (const [column, format] of Object.entries(formats)) sheet.getColumn(Number(column)).numFmt = format;
   }
-  addDivisionList(workbook,sheets);
+  addDivisionList(workbook,sheets,books);
   return sendWorkbook(filename, workbook);
 }
 
